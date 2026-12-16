@@ -1,0 +1,78 @@
+import Combine
+import AppKit
+import SwiftUI
+import TidyCore
+
+struct RootView: View {
+    @Environment(AppModel.self) private var model
+
+    var body: some View {
+        @Bindable var model = model
+        NavigationSplitView {
+            List(selection: $model.selection) {
+                Section {
+                    ForEach([SidebarSection.dashboard, .smartScan]) { row($0) }
+                }
+                Section("Find space") {
+                    ForEach([SidebarSection.largeFiles, .diskMap, .duplicates, .apps]) { row($0) }
+                }
+                Section("Help") {
+                    ForEach([SidebarSection.guide, .history, .settings]) { row($0) }
+                }
+            }
+            .navigationSplitViewColumnWidth(min: 200, ideal: 220)
+            .safeAreaInset(edge: .bottom) { SidebarDiskFooter().padding(Tokens.Space.s) }
+        } detail: {
+            detail
+                .navigationTitle(model.selection.title)
+        }
+        .sheet(isPresented: $model.showOnboarding) { OnboardingView() }
+        .alert("Tidy", isPresented: Binding(get: { model.errorMessage != nil },
+                                            set: { if !$0 { model.errorMessage = nil } })) {
+            Button("OK", role: .cancel) { model.errorMessage = nil }
+        } message: {
+            Text(model.errorMessage ?? "")
+        }
+        .task {
+            await model.refreshDisk()
+            await model.loadHistory()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
+            model.refreshFullDiskAccess()
+        }
+    }
+
+    private func row(_ section: SidebarSection) -> some View {
+        Label(section.title, systemImage: section.symbol).tag(section)
+    }
+
+    @ViewBuilder private var detail: some View {
+        switch model.selection {
+        case .dashboard: DashboardView()
+        case .smartScan: SmartScanView()
+        case .largeFiles: LargeFilesView()
+        case .diskMap: DiskMapView()
+        case .duplicates: DuplicatesView()
+        case .apps: AppsView()
+        case .guide: GuideView()
+        case .history: HistoryView()
+        case .settings: SettingsView()
+        }
+    }
+}
+
+/// Free space at the bottom of the sidebar.
+private struct SidebarDiskFooter: View {
+    @Environment(AppModel.self) private var model
+    var body: some View {
+        if let disk = model.disk {
+            VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
+                ProgressView(value: disk.usedFraction)
+                    .tint(disk.usedFraction > 0.9 ? Tokens.Palette.danger : Tokens.Palette.accent)
+                Text("\(ByteFormat.string(disk.available)) free of \(ByteFormat.string(disk.total))")
+                    .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            }
+            .accessibilityElement(children: .combine)
+        }
+    }
+}
