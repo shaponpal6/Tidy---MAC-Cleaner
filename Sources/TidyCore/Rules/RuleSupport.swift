@@ -149,7 +149,7 @@ public struct PathPattern: Sendable, Hashable {
                 } else {
                     let url = base.appendingPathComponent(part)
                     var info = stat()
-                    guard lstat(url.path, &info) == 0 else { continue }
+                    guard stat(url.path, &info) == 0 else { continue }
                     if !isLast && (info.st_mode & S_IFMT) != S_IFDIR { continue }
                     next.append(url)
                 }

@@ -45,7 +45,9 @@ final class ScanCleanTests: XCTestCase {
         XCTAssertTrue(box.exists("Library/Developer/Xcode/DerivedData/Other-def"))
         let entries = await history.entries()
         XCTAssertEqual(entries.count, 1)
-        XCTAssertTrue(entries[0].dryRun)
+        if let first = entries.first {
+            XCTAssertTrue(first.dryRun)
+        }
     }
 
     func testSafeItemsAreRemovedPermanently() async throws {
