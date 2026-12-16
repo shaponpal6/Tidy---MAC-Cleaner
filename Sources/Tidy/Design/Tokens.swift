@@ -1,5 +1,6 @@
 import AppKit
 import SwiftUI
+import TidyCore
 
 /// Every colour, spacing, radius, shadow and motion value in one place.
 enum Tokens {
