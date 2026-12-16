@@ -21,10 +21,10 @@ jobs:
           xcodebuild -version || true
 
       - name: Run tests
-        run: Scripts/test.sh
+        run: bash Scripts/test.sh
 
       - name: Build Tidy.app
-        run: Scripts/build.sh
+        run: bash Scripts/build.sh
 
       - name: Package Tidy.app
         run: ditto -c -k --keepParent build/Tidy.app Tidy-macOS-arm64.zip
