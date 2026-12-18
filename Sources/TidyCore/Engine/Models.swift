@@ -2,7 +2,8 @@ import Foundation
 
 /// The four tiers from the master plan. Every item is in exactly one.
 public enum Tier: String, Codable, Sendable, CaseIterable, Comparable {
-    /// Cleaned automatically, deleted permanently.
+    /// Pre-ticked in Smart Scan and deleted permanently, but only after the
+    /// user confirms. Tidy never cleans anything on its own.
     case safe
     /// Cleaned only when ticked, moved to the Trash.
     case review
@@ -42,27 +43,59 @@ public enum DeletionMode: String, Codable, Sendable {
     case never
 }
 
-/// The seven junk categories in the plan.
+/// Junk categories. Each can be turned on or off in Settings.
 public enum CategoryID: String, Codable, Sendable, CaseIterable, Identifiable, Hashable {
     case general
+    case appCaches
     case browsersChat
     case xcodeIOS
+    case iosDevices
     case androidJS
     case devTools
+    case projects
     case videoEditing
     case photoAudio
+    case mail
+    case leftovers
 
     public var id: String { rawValue }
 
+    /// Categories added in Tidy 0.2. Turned on for people who already had
+    /// settings saved, so an upgrade scans them too.
+    public static let addedInV2: Set<CategoryID> = [.appCaches, .iosDevices, .projects, .mail, .leftovers]
+
     public var displayName: String {
         switch self {
-        case .general: "General"
+        case .general: "System Junk"
+        case .appCaches: "App Caches"
         case .browsersChat: "Browsers & Chat"
-        case .xcodeIOS: "Xcode & iOS"
+        case .xcodeIOS: "Xcode"
+        case .iosDevices: "iPhone & iPad"
         case .androidJS: "Android & JS"
         case .devTools: "Other Dev Tools"
+        case .projects: "Project Build Files"
         case .videoEditing: "Video Editing"
         case .photoAudio: "Photo & Audio"
+        case .mail: "Mail"
+        case .leftovers: "Leftovers of Removed Apps"
+        }
+    }
+
+    /// One plain sentence shown under the category name.
+    public var summary: String {
+        switch self {
+        case .general: "Logs, crash reports, temporary files, old installers and the Trash."
+        case .appCaches: "Caches that apps keep in ~/Library, in app containers and in Electron apps."
+        case .browsersChat: "Browser and chat app caches. Logins, cookies and history are never touched."
+        case .xcodeIOS: "DerivedData, device support files, simulators and archives."
+        case .iosDevices: "iPhone and iPad backups and downloaded software updates."
+        case .androidJS: "Gradle, npm, Yarn, pnpm, Expo and Android SDK files."
+        case .devTools: "Homebrew, pip, Composer, Cargo, Maven, JetBrains, VS Code and more."
+        case .projects: "node_modules, vendor, build and similar folders in projects idle for 30 days."
+        case .videoEditing: "Media caches of Premiere, After Effects, CapCut, DaVinci and Final Cut."
+        case .photoAudio: "Photoshop temp files and Lightroom previews."
+        case .mail: "Attachments Mail saved when you opened them."
+        case .leftovers: "Files left behind by apps you already deleted."
         }
     }
 
@@ -70,12 +103,17 @@ public enum CategoryID: String, Codable, Sendable, CaseIterable, Identifiable, H
     public var symbol: String {
         switch self {
         case .general: "tray.full"
+        case .appCaches: "square.stack.3d.up"
         case .browsersChat: "safari"
         case .xcodeIOS: "hammer"
+        case .iosDevices: "iphone"
         case .androidJS: "curlybraces"
         case .devTools: "wrench.and.screwdriver"
+        case .projects: "folder.badge.gearshape"
         case .videoEditing: "film"
         case .photoAudio: "photo.on.rectangle"
+        case .mail: "envelope"
+        case .leftovers: "shippingbox"
         }
     }
 }
@@ -146,11 +184,14 @@ public struct JunkItem: Identifiable, Codable, Sendable, Hashable {
     /// Set when the item is shown but cannot be cleaned right now
     /// (running app, open file, too new). Shown only, never deleted.
     public let blockedReason: String?
+    /// When the block is a running app, a name pattern for that app, so the
+    /// user can choose to quit it and scan again. Never quit automatically.
+    public let blockedOwner: String?
 
     public init(id: UUID = UUID(), url: URL, ruleID: String, category: CategoryID, tier: Tier,
                 title: String, subtitle: String, allocatedSize: Int64, fileCount: Int,
                 newestModification: Date?, explanation: Explanation, identity: FileIdentity?,
-                mode: DeletionMode? = nil, blockedReason: String?) {
+                mode: DeletionMode? = nil, blockedReason: String?, blockedOwner: String? = nil) {
         self.id = id
         self.url = url
         self.ruleID = ruleID
@@ -165,6 +206,7 @@ public struct JunkItem: Identifiable, Codable, Sendable, Hashable {
         self.identity = identity
         self.mode = mode ?? tier.deletionMode
         self.blockedReason = blockedReason
+        self.blockedOwner = blockedReason == nil ? nil : blockedOwner
     }
 
     public var deletionMode: DeletionMode {
@@ -212,4 +254,20 @@ public struct ScanReport: Sendable, Codable {
 
     /// "How many GB can be freed safely" on the Dashboard.
     public var safelyFreeable: Int64 { total(tier: .safe) }
+
+    /// Space held by items that are blocked right now (mostly by running apps).
+    public var blockedBytes: Int64 {
+        items.filter { $0.blockedReason != nil && ($0.tier == .safe || $0.tier == .review) }
+            .reduce(0) { $0 + $1.allocatedSize }
+    }
+
+    /// Running-app patterns that block at least one item, with the space
+    /// they hold, largest first.
+    public var blockingOwners: [(owner: String, bytes: Int64)] {
+        var totals: [String: Int64] = [:]
+        for item in items {
+            if let owner = item.blockedOwner { totals[owner, default: 0] += item.allocatedSize }
+        }
+        return totals.map { (owner: $0.key, bytes: $0.value) }.sorted { $0.bytes > $1.bytes }
+    }
 }

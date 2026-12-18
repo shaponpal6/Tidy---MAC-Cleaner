@@ -51,7 +51,7 @@ struct DuplicatesView: View {
             }
         }
         .confirmationDialog("Move \(dm.selection.count) copies to the Trash?", isPresented: $confirming) {
-            Button(model.settings.dryRun ? "Dry Run" : "Move to Trash", role: .destructive) { dm.trashSelected(model: model) }
+            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { dm.trashSelected(model: model) }
         } message: {
             Text("One copy of every file stays where it is. Tidy checks again that it still matches before moving anything.")
         }
@@ -62,7 +62,7 @@ struct DuplicatesView: View {
             Button("OK") { dm.lastResult = nil }
         } message: {
             if let r = dm.lastResult {
-                Text(r.dryRun ? "Dry run: \(r.entry.items.count) copies would move to the Trash."
+                Text(r.dryRun ? "Practice run: \(r.entry.items.count) copies would move to the Trash."
                               : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).")
             }
         }

@@ -37,6 +37,21 @@ final class Sandbox {
         return url
     }
 
+    /// Sets the modification date of a file or folder and everything inside
+    /// it, so rules that wait for idle items can be tested.
+    func age(_ relative: String, to date: Date) throws {
+        let fm = FileManager.default
+        let url = home.appendingPathComponent(relative)
+        var all: [URL] = []
+        if let walker = fm.enumerator(at: url, includingPropertiesForKeys: nil) {
+            for case let child as URL in walker { all.append(child) }
+        }
+        // Deepest first, so setting a child's date does not refresh its parent.
+        for child in all.sorted(by: { $0.path.count > $1.path.count }) + [url] {
+            try fm.setAttributes([.modificationDate: date], ofItemAtPath: child.path)
+        }
+    }
+
     func exists(_ relative: String) -> Bool {
         FileManager.default.fileExists(atPath: home.appendingPathComponent(relative).path)
     }

@@ -185,15 +185,27 @@ struct SelectionBar<Actions: View>: View {
 
 struct DryRunBanner: View {
     @Environment(AppModel.self) private var model
+    @State private var confirmingOff = false
     var body: some View {
         if model.settings.dryRun {
-            Label("Dry run is on: nothing is deleted. Turn it off in Settings when you are ready.",
-                  systemImage: "testtube.2")
-                .font(.callout)
-                .padding(.horizontal, Tokens.Space.s)
-                .padding(.vertical, Tokens.Space.xs)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Tokens.Palette.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: Tokens.smallRadius))
+            HStack {
+                Label("Practice mode is on: Tidy shows what it would remove, but deletes nothing.",
+                      systemImage: "testtube.2")
+                    .font(.callout)
+                Spacer()
+                Button("Turn Off…") { confirmingOff = true }
+                    .controlSize(.small)
+            }
+            .padding(.horizontal, Tokens.Space.s)
+            .padding(.vertical, Tokens.Space.xs)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tokens.Palette.accent.opacity(0.1), in: RoundedRectangle(cornerRadius: Tokens.smallRadius))
+            .confirmationDialog("Turn off practice mode?", isPresented: $confirmingOff) {
+                Button("Turn Off") { model.settings.dryRun = false }
+                Button("Keep It On", role: .cancel) {}
+            } message: {
+                Text("Cleaning will then really remove the items you pick. Tidy still asks before every clean.")
+            }
         }
     }
 }

@@ -348,7 +348,7 @@ final class AppsModel {
         }
     }
 
-    /// Registers Tidy as a login item, so the schedule and the menu bar run
+    /// Registers Tidy as a login item, so reminders and the menu bar run
     /// after a restart. macOS shows its own notice and the user can turn it
     /// off in System Settings.
     func setLaunchAtLogin(_ on: Bool) {
@@ -382,4 +382,55 @@ final class GuideModel {
             self?.loading = false
         }
     }
+}
+
+// MARK: - Storage Audit
+
+/// Read-only audit of ~/Library and hidden home folders. It never deletes.
+@Observable
+@MainActor
+final class AuditModel {
+    let env: TidyEnvironment
+    var entries: [AuditEntry] = []
+    var scanning = false
+    var scanned = false
+    var progressPath = ""
+    var filter: AuditStatus? = nil
+    var search = ""
+    private var task: Task<Void, Never>?
+
+    init(env: TidyEnvironment) { self.env = env }
+
+    var visible: [AuditEntry] {
+        entries.filter { entry in
+            (filter == nil || entry.status == filter) &&
+                (search.isEmpty || entry.owner.localizedCaseInsensitiveContains(search) ||
+                    entry.url.path.localizedCaseInsensitiveContains(search))
+        }
+    }
+
+    var visibleBytes: Int64 { visible.reduce(0) { $0 + $1.bytes } }
+
+    func bytes(for status: AuditStatus) -> Int64 {
+        entries.filter { $0.status == status }.reduce(0) { $0 + $1.bytes }
+    }
+
+    func scan() {
+        task?.cancel()
+        scanning = true
+        let audit = StorageAudit(env: env)
+        task = Task { [weak self] in
+            let found = try? await Task.detached(priority: .userInitiated) {
+                try await audit.run { path in
+                    Task { @MainActor [weak self] in self?.progressPath = path }
+                }
+            }.value
+            guard let self else { return }
+            if let found { self.entries = found }
+            self.scanning = false
+            self.scanned = true
+        }
+    }
+
+    func cancel() { task?.cancel(); scanning = false }
 }

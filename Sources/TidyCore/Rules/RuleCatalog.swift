@@ -1,17 +1,19 @@
 import Foundation
 
-/// Every junk rule, in scan order. Specific rules come first; the general
-/// cache rule runs last and skips anything they already listed.
+/// Every junk rule, in scan order. Specific rules come first; the broad
+/// rules (leftovers, containers, Electron, general caches) run last and skip
+/// anything a more specific rule already listed.
 public enum RuleCatalog {
     public static var all: [any JunkRule] {
-        general + browsers + xcode + androidJS + devTools + video + photoAudio + [GeneralCachesRule()]
+        general + browsers + xcode + iosDevices + androidJS + devTools + video + photoAudio + mail + appCaches
+            + [LeftoversRule(), ContainerCachesRule(), ElectronCachesRule(), ProjectArtifactsRule(), GeneralCachesRule()]
     }
 
     public static func rule(id: String) -> (any JunkRule)? {
         all.first { $0.id == id }
     }
 
-    /// The union of every rule's allowed folders (the auto cleaner's allowlist).
+    /// The union of every rule's allowed folders.
     public static func allowlist(env: TidyEnvironment, settings: TidySettings) -> [AllowedRoot] {
         all.flatMap { $0.allowedRoots(env: env, settings: settings) }
     }
@@ -46,7 +48,8 @@ public enum RuleCatalog {
                 ifDeleted: "Only troubleshooting history is lost. Apps start new logs.",
                 recreation: .automatically),
             patterns: ["~/Library/Logs/*"])
-        logs.excludeNames = ["Tidy", "DiagnosticReports"]
+        // Folders handled by rules that know which app owns them.
+        logs.excludeNames = ["Tidy", "DiagnosticReports", "JetBrains", "Adobe", "CreativeCloud", "Google"]
         logs.blockIfFolderOwnerRunning = true
         logs.minimumAge = day
 
@@ -78,9 +81,34 @@ public enum RuleCatalog {
                 what: "Disk images and installer packages in Downloads older than 7 days.",
                 ifDeleted: "Moved to the Trash. Installed apps keep working.",
                 recreation: .never),
-            patterns: ["~/Downloads/*.dmg", "~/Downloads/*.pkg", "~/Downloads/*.mpkg"])
+            patterns: ["~/Downloads/*.dmg", "~/Downloads/*.pkg", "~/Downloads/*.mpkg", "~/Downloads/*.xip",
+                       "~/Downloads/*.ipsw", "~/Downloads/*.apk", "~/Downloads/*.aab"])
         installers.allowsPersonalFolder = true
         installers.minimumAge = 7 * day
+
+        var temp = PathRule(
+            id: "general.oldTemp", category: .general, title: "Old temporary files", tier: .review,
+            explanation: Explanation(
+                what: "Files apps left in your private temporary folder and did not clean up.",
+                ifDeleted: "Moved to the Trash. Only items untouched for 3 days and not in use are listed.",
+                recreation: .never),
+            patterns: ["$TMPDIR/*"])
+        temp.excludeNames = ["com.apple.*", "TemporaryItems", "*.sock", "*.socket", "*.pid", "*.lock",
+                             "Tidy*", "local.tidy*", "metro-*", "haste-map-*", "expo-*", "eas-*",
+                             "react-native-packager-cache-*", "Photoshop Temp*"]
+        temp.blockIfFolderOwnerRunning = true
+        temp.minimumAge = 3 * day
+
+        var tempCaches = PathRule(
+            id: "general.oldTempCaches", category: .general, title: "Old app caches in the system cache folder", tier: .review,
+            explanation: Explanation(
+                what: "Caches apps keep in your private system cache folder (outside ~/Library).",
+                ifDeleted: "Moved to the Trash. Apps rebuild them. Apple's own folders are never listed.",
+                recreation: .automatically),
+            patterns: ["$CACHEDIR/*"])
+        tempCaches.excludeNames = ["com.apple.*", "Tidy*", "local.tidy*", "*.sock", "*.lock"]
+        tempCaches.blockIfFolderOwnerRunning = true
+        tempCaches.minimumAge = 7 * day
 
         var trash = PathRule(
             id: "general.trash", category: .general, title: "Empty the Trash", tier: .review,
@@ -91,7 +119,7 @@ public enum RuleCatalog {
             patterns: ["~/.Trash/*"])
         trash.deletionOverride = .permanent
 
-        return [logs, crashes, incomplete, installers, trash]
+        return [logs, crashes, incomplete, installers, temp, tempCaches, trash]
     }
 
     // MARK: Browsers & chat (never cookies, logins or local storage)
@@ -233,7 +261,8 @@ public enum RuleCatalog {
             id: "xcode.caches", category: .xcodeIOS, title: "Xcode caches", tier: .safe,
             explanation: cacheExplanation,
             patterns: ["~/Library/Caches/com.apple.dt.Xcode/*", "~/Library/Developer/CoreSimulator/Caches/*",
-                       "~/Library/Developer/Xcode/UserData/Previews/*"])
+                       "~/Library/Developer/Xcode/UserData/Previews/*", "~/Library/Developer/Xcode/DocumentationCache/*",
+                       "~/Library/Developer/Xcode/UserData/IB Support/*", "~/Library/Developer/Xcode/Products/*"])
         xcodeCaches.owners = xcodeOwners + ["simulator", "com.apple.coresimulator.coresimulatorservice"]
 
         var archives = PathRule(
@@ -326,7 +355,44 @@ public enum RuleCatalog {
             patterns: ["~/Library/Android/sdk/system-images/*/*/*"])
         images.owners = ["qemu-system-*", "emulator", "studio"]
 
-        return [gradle, npm, yarn, pnpm, metro, expo, eas, avd, ndk, images, NodeModulesRule()]
+        var gradleWrapper = PathRule(
+            id: "android.gradleWrapper", category: .androidJS, title: "Older Gradle versions", tier: .review,
+            explanation: Explanation(
+                what: "Gradle versions downloaded by projects' Gradle wrapper. The newest is kept.",
+                ifDeleted: "Moved to the Trash. A project that needs an old version downloads it again.",
+                recreation: .onNextUse),
+            patterns: ["~/.gradle/wrapper/dists/*"])
+        gradleWrapper.keepNewest = 1
+        gradleWrapper.owners = ["java", "gradle*", "studio"]
+
+        var studio = PathRule(
+            id: "android.studioCaches", category: .androidJS, title: "Android Studio caches and logs", tier: .safe,
+            explanation: cacheExplanation,
+            patterns: ["~/Library/Caches/Google/AndroidStudio*", "~/Library/Logs/Google/AndroidStudio*"])
+        studio.owners = ["studio", "android studio", "com.google.android.studio*"]
+
+        var nodeGyp = PathRule(
+            id: "js.nodeGyp", category: .androidJS, title: "node-gyp headers", tier: .safe,
+            explanation: buildCacheExplanation,
+            patterns: ["~/.node-gyp/*", "~/Library/Caches/node-gyp/*"])
+        nodeGyp.owners = ["node", "npm"]
+
+        var bun = PathRule(
+            id: "js.bun", category: .androidJS, title: "Bun cache", tier: .safe,
+            explanation: buildCacheExplanation, patterns: ["~/.bun/install/cache"])
+        bun.owners = ["bun"]
+
+        var cypress = PathRule(
+            id: "js.cypress", category: .androidJS, title: "Older Cypress versions", tier: .review,
+            explanation: Explanation(
+                what: "Test runner versions Cypress downloaded. The newest is kept.",
+                ifDeleted: "Moved to the Trash. A project pinned to an old version downloads it again.",
+                recreation: .onNextUse),
+            patterns: ["~/Library/Caches/Cypress/*"])
+        cypress.keepNewest = 1
+        cypress.owners = ["cypress", "node"]
+
+        return [gradle, npm, yarn, pnpm, metro, expo, eas, avd, ndk, images, gradleWrapper, studio, nodeGyp, bun, cypress]
     }
 
     // MARK: Other dev tools
@@ -381,7 +447,85 @@ public enum RuleCatalog {
                        "~/.cache/lm-studio/models/*/*"])
         models.owners = ["ollama", "lm studio", "lms"]
 
-        return [brew, pip, pods, swiftpm,
+        var xdg = PathRule(
+            id: "dev.xdgCache", category: .devTools, title: "Command-line tool caches (~/.cache)", tier: .safe,
+            explanation: Explanation(
+                what: "The shared cache folder used by command-line tools (uv, pre-commit, puppeteer, Go and others).",
+                ifDeleted: "Each tool downloads or rebuilds what it needs the next time it runs.",
+                recreation: .onNextUse),
+            patterns: ["~/.cache/*"])
+        xdg.excludeNames = ["huggingface", "lm-studio"]
+        xdg.blockIfFolderOwnerRunning = true
+        xdg.reviewAbove = 2_000_000_000
+        xdg.minimumAge = hour
+
+        var cargo = PathRule(
+            id: "dev.cargo", category: .devTools, title: "Rust (Cargo) download cache", tier: .safe,
+            explanation: buildCacheExplanation,
+            patterns: ["~/.cargo/registry/cache", "~/.cargo/registry/src", "~/.cargo/git/checkouts"])
+        cargo.owners = ["cargo", "rustc", "rust-analyzer"]
+
+        var maven = PathRule(
+            id: "dev.maven", category: .devTools, title: "Maven repository", tier: .review,
+            explanation: Explanation(
+                what: "Java libraries Maven downloaded for your projects.",
+                ifDeleted: "Moved to the Trash. The next build downloads what it needs again, which can take a while.",
+                recreation: .onNextUse),
+            patterns: ["~/.m2/repository"])
+        maven.owners = ["java", "mvn"]
+
+        var composer = PathRule(
+            id: "dev.composer", category: .devTools, title: "Composer cache", tier: .safe,
+            explanation: buildCacheExplanation,
+            patterns: ["~/.composer/cache/*", "~/.config/composer/cache/*"])
+        composer.owners = ["composer", "php"]
+
+        var wpcli = PathRule(
+            id: "dev.wpcli", category: .devTools, title: "WP-CLI cache", tier: .safe,
+            explanation: buildCacheExplanation,
+            patterns: ["~/.wp-cli/cache/*"])
+        wpcli.owners = ["wp", "php"]
+
+        var conda = PathRule(
+            id: "dev.conda", category: .devTools, title: "Conda package downloads", tier: .safe,
+            explanation: buildCacheExplanation,
+            patterns: ["~/miniconda3/pkgs/*.tar.bz2", "~/miniconda3/pkgs/*.conda",
+                       "~/anaconda3/pkgs/*.tar.bz2", "~/anaconda3/pkgs/*.conda",
+                       "~/miniforge3/pkgs/*.tar.bz2", "~/miniforge3/pkgs/*.conda",
+                       "~/.conda/pkgs/*.tar.bz2", "~/.conda/pkgs/*.conda"])
+        conda.owners = ["conda", "mamba"]
+
+        var pub = PathRule(
+            id: "dev.pubCache", category: .devTools, title: "Dart and Flutter packages", tier: .review,
+            explanation: Explanation(
+                what: "Packages downloaded by `flutter pub get` or `dart pub get`.",
+                ifDeleted: "Moved to the Trash. Run `flutter pub get` in a project before it builds again.",
+                recreation: .onNextUse),
+            patterns: ["~/.pub-cache/hosted/*"])
+        pub.owners = ["dart", "flutter"]
+
+        var jetbrains = PathRule(
+            id: "dev.jetbrains", category: .devTools, title: "JetBrains IDE caches and logs", tier: .safe,
+            explanation: Explanation(
+                what: "Indexes and caches of PhpStorm, WebStorm, IntelliJ and other JetBrains IDEs.",
+                ifDeleted: "The IDE re-indexes your projects on the next start. Settings and plugins are kept.",
+                recreation: .automatically),
+            patterns: ["~/Library/Caches/JetBrains/*", "~/Library/Logs/JetBrains/*"])
+        jetbrains.owners = ["com.jetbrains.*", "phpstorm", "webstorm", "idea", "pycharm", "goland", "clion",
+                            "rider", "rubymine", "datagrip", "fleet", "jetbrains toolbox"]
+
+        var workspaces = PathRule(
+            id: "dev.vscodeWorkspaces", category: .devTools, title: "VS Code data of old workspaces", tier: .review,
+            explanation: Explanation(
+                what: "Editor state VS Code keeps for each folder you opened, for folders not opened in 90 days.",
+                ifDeleted: "Moved to the Trash. Opening that folder again starts with fresh editor state (open tabs, history).",
+                recreation: .onNextUse),
+            patterns: ["~/Library/Application Support/Code/User/workspaceStorage/*",
+                       "~/Library/Application Support/Cursor/User/workspaceStorage/*"])
+        workspaces.owners = ["code", "com.microsoft.vscode", "cursor"]
+        workspaces.minimumAge = 90 * day
+
+        return [brew, pip, pods, swiftpm, xdg, cargo, maven, composer, wpcli, conda, pub, jetbrains, workspaces,
                 editor("vscode", "VS Code", base: "~/Library/Application Support/Code", owners: ["code", "com.microsoft.vscode"]),
                 editor("cursor", "Cursor", base: "~/Library/Application Support/Cursor", owners: ["cursor", "com.todesktop.*"]),
                 playwright, models]
@@ -397,7 +541,8 @@ public enum RuleCatalog {
                 ifDeleted: "Your projects and footage are untouched. Adobe rebuilds the cache when a project opens.",
                 recreation: .automatically),
             patterns: ["~/Library/Application Support/Adobe/Common/Media Cache Files/*",
-                       "~/Library/Application Support/Adobe/Common/Media Cache/*"])
+                       "~/Library/Application Support/Adobe/Common/Media Cache/*",
+                       "~/Library/Application Support/Adobe/Common/Peak Files/*"])
         adobe.owners = ["adobe premiere pro*", "after effects*", "adobe after effects*", "adobe media encoder*",
                         "com.adobe.premierepro*", "com.adobe.aftereffects*"]
         adobe.locate = (apps: ["Adobe Premiere Pro*.app", "Adobe After Effects*.app", "Adobe Premiere Pro*", "Adobe After Effects*"],
@@ -467,5 +612,81 @@ public enum RuleCatalog {
         lightroom.owners = ["adobe lightroom classic", "com.adobe.lightroomclassic*"]
 
         return [photoshop, lightroom]
+    }
+
+    // MARK: iPhone & iPad
+
+    static var iosDevices: [any JunkRule] {
+        var updates = PathRule(
+            id: "ios.softwareUpdates", category: .iosDevices, title: "Downloaded iPhone and iPad updates", tier: .safe,
+            explanation: Explanation(
+                what: "iOS and iPadOS installers Finder downloaded to update or restore a device.",
+                ifDeleted: "Finder downloads the update again the next time it is needed.",
+                recreation: .onNextUse),
+            patterns: ["~/Library/iTunes/iPhone Software Updates/*.ipsw", "~/Library/iTunes/iPad Software Updates/*.ipsw",
+                       "~/Library/iTunes/iPod Software Updates/*.ipsw"])
+        updates.owners = ["ampdevicesagent", "itunes"]
+        updates.minimumAge = day
+        return [IOSBackupsRule(), updates]
+    }
+
+    // MARK: Mail
+
+    static var mail: [any JunkRule] {
+        var downloads = PathRule(
+            id: "mail.downloads", category: .mail, title: "Mail attachment copies", tier: .safe,
+            explanation: Explanation(
+                what: "Copies of attachments Mail saved when you opened or previewed them.",
+                ifDeleted: "The emails and their attachments stay in Mail. Mail saves a new copy when you open one.",
+                recreation: .onNextUse),
+            patterns: ["~/Library/Containers/com.apple.mail/Data/Library/Mail Downloads/*",
+                       "~/Library/Mail Downloads/*"])
+        downloads.owners = ["mail", "com.apple.mail"]
+        downloads.minimumAge = 7 * day
+        return [downloads]
+    }
+
+    // MARK: App caches
+
+    static var appCaches: [any JunkRule] {
+        var crashpad = PathRule(
+            id: "appCaches.crashpad", category: .appCaches, title: "App crash dumps", tier: .safe,
+            explanation: Explanation(
+                what: "Crash dumps that Chrome, Electron apps and others saved after a crash.",
+                ifDeleted: "Only old crash information is lost. Nothing the app needs.",
+                recreation: .never),
+            patterns: ["~/Library/Application Support/*/Crashpad/completed/*",
+                       "~/Library/Application Support/*/Crashpad/pending/*",
+                       "~/Library/Application Support/*/*/Crashpad/completed/*",
+                       "~/Library/Application Support/*/*/Crashpad/pending/*",
+                       "~/Library/Caches/*/Crashpad/completed/*"])
+        crashpad.filesOnly = true
+        crashpad.minimumAge = day
+
+        var savedState = PathRule(
+            id: "appCaches.savedState", category: .appCaches, title: "Saved window state", tier: .safe,
+            explanation: Explanation(
+                what: "Window positions apps save so they reopen where you left them.",
+                ifDeleted: "The app opens with its default windows the next time. Documents are not touched.",
+                recreation: .automatically),
+            patterns: ["~/Library/Saved Application State/*.savedState"])
+        savedState.blockIfFolderOwnerRunning = true
+        savedState.minimumAge = 7 * day
+
+        var steam = PathRule(
+            id: "appCaches.steam", category: .appCaches, title: "Steam caches", tier: .safe,
+            explanation: cacheExplanation,
+            patterns: ["~/Library/Application Support/Steam/appcache/*", "~/Library/Application Support/Steam/depotcache/*",
+                       "~/Library/Application Support/Steam/config/htmlcache/*", "~/Library/Application Support/Steam/logs/*"])
+        steam.owners = ["steam", "steam_osx", "steamwebhelper", "com.valvesoftware.steam"]
+
+        var adobe = PathRule(
+            id: "appCaches.adobe", category: .appCaches, title: "Adobe app caches", tier: .safe,
+            explanation: cacheExplanation,
+            patterns: ["~/Library/Caches/Adobe/*", "~/Library/Logs/Adobe/*", "~/Library/Logs/CreativeCloud/*"])
+        adobe.owners = ["adobe *", "creative cloud", "com.adobe.*", "photoshop", "illustrator", "after effects*"]
+        adobe.reviewAbove = GeneralCachesRule.reviewAbove
+
+        return [crashpad, savedState, steam, adobe]
     }
 }

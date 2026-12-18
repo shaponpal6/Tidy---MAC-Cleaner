@@ -156,6 +156,28 @@ public enum GuideCatalog {
             ],
             commands: [], measurePaths: ["/Library/Application Support/GarageBand", "/Library/Application Support/Logic",
                                          "/Library/Audio/Apple Loops"],
+            settingsURL: nil, isBasic: false),
+        GuideEntry(
+            id: "languageFiles", symbol: "character.bubble",
+            title: LocalizedText("Extra app languages", bn: "অ্যাপের বাড়তি ভাষা"),
+            why: LocalizedText("Some cleaners delete the language files inside apps. That breaks the app's signature, so macOS can refuse to open it or block its updates. Tidy never does this.",
+                               bn: "কিছু ক্লিনার অ্যাপের ভেতরের ভাষার ফাইল মুছে দেয়। এতে অ্যাপের সিগনেচার ভেঙে যায়, ফলে macOS অ্যাপটা খুলতে বা আপডেট করতে না-ও দিতে পারে। Tidy এটা কখনো করে না।"),
+            steps: [
+                LocalizedText("Leave language files alone. They are small compared to caches and backups.", bn: "ভাষার ফাইলে হাত দিও না। ক্যাশ আর ব্যাকআপের তুলনায় এগুলো খুব ছোট।"),
+                LocalizedText("To free real space, remove apps you no longer use from the Apps page.", bn: "সত্যিকারের জায়গা খালি করতে Apps পাতা থেকে যে অ্যাপ আর লাগে না সেগুলো সরাও।")
+            ],
+            commands: [],
+            measurePaths: [], settingsURL: nil, isBasic: false),
+        GuideEntry(
+            id: "localAIModels", symbol: "cpu",
+            title: LocalizedText("Local AI models", bn: "লোকাল AI মডেল"),
+            why: LocalizedText("Downloaded AI models can take tens of gigabytes. They are your downloads, not caches, so Tidy only measures them.",
+                               bn: "ডাউনলোড করা AI মডেল কয়েক দশ GB জায়গা নিতে পারে। এগুলো তোমার ডাউনলোড, ক্যাশ না, তাই Tidy শুধু মেপে দেখায়।"),
+            steps: [
+                LocalizedText("List the models and remove the ones you no longer use, from the tool itself.", bn: "মডেলের তালিকা দেখো, আর যেগুলো আর লাগে না সেগুলো ওই টুল দিয়েই মোছো।")
+            ],
+            commands: ["ollama list", "ollama rm <model>", "huggingface-cli scan-cache"],
+            measurePaths: ["~/.ollama/models", "~/.cache/huggingface", "~/.lmstudio/models"],
             settingsURL: nil, isBasic: false)
     ]
 

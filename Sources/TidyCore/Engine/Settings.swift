@@ -7,21 +7,29 @@ public enum GuideLanguage: String, Codable, Sendable, CaseIterable, Identifiable
     public var displayName: String { self == .english ? "English" : "বাংলা" }
 }
 
-/// User settings, shared by the app and the scheduled run.
+/// User settings. Tidy never deletes anything on its own: every clean
+/// starts from a button the user presses and a confirmation they accept.
 public struct TidySettings: Codable, Sendable, Equatable {
-    /// Categories included in Smart Scan and the scheduled run.
+    /// Bumped when a new version needs to adjust saved settings once.
+    public static let currentVersion = 2
+    public var settingsVersion: Int = TidySettings.currentVersion
+
+    /// Categories included in Smart Scan.
     public var enabledCategories: Set<CategoryID> = Set(CategoryID.allCases)
     /// Paths Tidy never touches, in any engine.
     public var exclusions: [String] = []
-    /// When on, every clean only reports what it would remove. On by default
-    /// so the first runs are dry runs (Stage 1: "dry run only at first").
-    public var dryRun: Bool = true
+    /// Practice mode: every clean only reports what it would remove.
+    /// Off for new installs; a saved choice is kept.
+    public var dryRun: Bool = false
+    /// When on, even Safe items go to the Trash instead of being deleted
+    /// permanently, so everything can be put back until the Trash is emptied.
+    public var alwaysUseTrash: Bool = false
 
-    // Auto clean (approved: once a week, or when free space drops below 30 GB).
-    public var autoCleanEnabled: Bool = true
-    public var autoCleanIntervalDays: Int = 7
+    // Reminders. They only post a notification; they never scan or delete.
+    public var remindersEnabled: Bool = false
+    public var reminderIntervalDays: Int = 7
     public var lowSpaceThresholdGB: Double = 30
-    public var lastAutoClean: Date?
+    public var lastReminder: Date?
 
     public var notificationsEnabled: Bool = true
     public var soundEnabled: Bool = true
@@ -30,6 +38,8 @@ public struct TidySettings: Codable, Sendable, Equatable {
     /// Cache folders the user picked for apps whose cache path could not be
     /// found (Premiere, After Effects, DaVinci...). Keyed by rule ID.
     public var customCacheFolders: [String: String] = [:]
+    /// Extra folders where Tidy looks for idle projects (absolute paths).
+    public var projectFolders: [String] = []
 
     public var largeFileMinimumMB: Int = 100
     public var duplicateMinimumMB: Int = 1
@@ -40,21 +50,27 @@ public struct TidySettings: Codable, Sendable, Equatable {
 
     public var lowSpaceThresholdBytes: Int64 { ByteFormat.bytes(gigabytes: lowSpaceThresholdGB) }
 
-    // Decode tolerantly, so new settings never wipe old ones.
+    // Decode tolerantly, so new settings never wipe old ones. Keys of the old
+    // automatic clean (autoCleanEnabled and friends) are ignored on purpose.
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         let d = TidySettings()
+        let version = (try? c.decode(Int.self, forKey: .settingsVersion)) ?? 1
+        settingsVersion = TidySettings.currentVersion
         enabledCategories = (try? c.decode(Set<CategoryID>.self, forKey: .enabledCategories)) ?? d.enabledCategories
+        if version < 2 { enabledCategories.formUnion(CategoryID.addedInV2) }
         exclusions = (try? c.decode([String].self, forKey: .exclusions)) ?? d.exclusions
         dryRun = (try? c.decode(Bool.self, forKey: .dryRun)) ?? d.dryRun
-        autoCleanEnabled = (try? c.decode(Bool.self, forKey: .autoCleanEnabled)) ?? d.autoCleanEnabled
-        autoCleanIntervalDays = (try? c.decode(Int.self, forKey: .autoCleanIntervalDays)) ?? d.autoCleanIntervalDays
+        alwaysUseTrash = (try? c.decode(Bool.self, forKey: .alwaysUseTrash)) ?? d.alwaysUseTrash
+        remindersEnabled = (try? c.decode(Bool.self, forKey: .remindersEnabled)) ?? d.remindersEnabled
+        reminderIntervalDays = (try? c.decode(Int.self, forKey: .reminderIntervalDays)) ?? d.reminderIntervalDays
         lowSpaceThresholdGB = (try? c.decode(Double.self, forKey: .lowSpaceThresholdGB)) ?? d.lowSpaceThresholdGB
-        lastAutoClean = try? c.decode(Date.self, forKey: .lastAutoClean)
+        lastReminder = try? c.decode(Date.self, forKey: .lastReminder)
         notificationsEnabled = (try? c.decode(Bool.self, forKey: .notificationsEnabled)) ?? d.notificationsEnabled
         soundEnabled = (try? c.decode(Bool.self, forKey: .soundEnabled)) ?? d.soundEnabled
         guideLanguage = (try? c.decode(GuideLanguage.self, forKey: .guideLanguage)) ?? d.guideLanguage
         customCacheFolders = (try? c.decode([String: String].self, forKey: .customCacheFolders)) ?? d.customCacheFolders
+        projectFolders = (try? c.decode([String].self, forKey: .projectFolders)) ?? d.projectFolders
         largeFileMinimumMB = (try? c.decode(Int.self, forKey: .largeFileMinimumMB)) ?? d.largeFileMinimumMB
         duplicateMinimumMB = (try? c.decode(Int.self, forKey: .duplicateMinimumMB)) ?? d.duplicateMinimumMB
     }
@@ -85,24 +101,24 @@ public struct SettingsStore: Sendable {
     }
 }
 
-/// Decides when the scheduled clean runs. Pure, so it is easy to test.
-public enum AutoCleanPolicy {
-    public enum Trigger: String, Sendable, Equatable {
+/// Decides when to remind the user to scan. A reminder is only a
+/// notification: it never scans and never deletes. Pure, so it is easy to test.
+public enum ReminderPolicy {
+    public enum Reason: String, Sendable, Equatable {
         case weekly
         case lowSpace
     }
 
-    /// The low-space trigger waits at least this long between runs, so a disk
-    /// that stays below the threshold is not cleaned over and over.
-    public static let lowSpaceCooldown: TimeInterval = 6 * 3600
+    /// A low-space reminder waits at least this long before the next one.
+    public static let lowSpaceCooldown: TimeInterval = 24 * 3600
 
-    public static func decide(settings: TidySettings, now: Date, availableBytes: Int64?) -> Trigger? {
-        guard settings.autoCleanEnabled else { return nil }
-        let sinceLast = settings.lastAutoClean.map { now.timeIntervalSince($0) } ?? .infinity
+    public static func decide(settings: TidySettings, now: Date, availableBytes: Int64?) -> Reason? {
+        guard settings.remindersEnabled else { return nil }
+        let sinceLast = settings.lastReminder.map { now.timeIntervalSince($0) } ?? .infinity
         if let availableBytes, availableBytes < settings.lowSpaceThresholdBytes, sinceLast >= lowSpaceCooldown {
             return .lowSpace
         }
-        let interval = TimeInterval(max(1, settings.autoCleanIntervalDays)) * 86_400
+        let interval = TimeInterval(max(1, settings.reminderIntervalDays)) * 86_400
         if sinceLast >= interval { return .weekly }
         return nil
     }

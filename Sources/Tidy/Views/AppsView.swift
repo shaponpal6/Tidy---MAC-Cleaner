@@ -34,18 +34,18 @@ struct AppsView: View {
         .confirmationDialog("Uninstall \(confirmUninstall?.name ?? "")?",
                             isPresented: Binding(get: { confirmUninstall != nil }, set: { if !$0 { confirmUninstall = nil } }),
                             presenting: confirmUninstall) { app in
-            Button(model.settings.dryRun ? "Dry Run" : "Move to Trash", role: .destructive) { am.uninstall(app, model: model) }
+            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { am.uninstall(app, model: model) }
         } message: { app in
             Text("The app and \(am.relatedSelection.count) related items go to the Trash. You can put them back.")
         }
         .confirmationDialog("Move the selected leftovers to the Trash?", isPresented: $confirmLeftovers) {
-            Button(model.settings.dryRun ? "Dry Run" : "Move to Trash", role: .destructive) { am.trashLeftovers(model: model) }
+            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { am.trashLeftovers(model: model) }
         }
         .alert("Done", isPresented: Binding(get: { am.lastResult != nil }, set: { if !$0 { am.lastResult = nil } })) {
             Button("OK") { am.lastResult = nil }
         } message: {
             if let r = am.lastResult {
-                Text(r.dryRun ? "Dry run: \(r.entry.items.count) items would move to the Trash."
+                Text(r.dryRun ? "Practice run: \(r.entry.items.count) items would move to the Trash."
                               : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).")
             }
         }

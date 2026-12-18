@@ -8,11 +8,18 @@ struct SettingsView: View {
     var body: some View {
         @Bindable var model = model
         Form {
-            Section("Safety") {
+            Section {
                 Toggle(isOn: $model.settings.dryRun) {
                     VStack(alignment: .leading) {
-                        Text("Dry run")
-                        Text("Check and record what would be removed, but delete nothing. Keep this on for your first few runs.")
+                        Text("Practice mode (dry run)")
+                        Text("Tidy checks and records what it would remove, but deletes nothing. Good for trying Tidy out.")
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Toggle(isOn: $model.settings.alwaysUseTrash) {
+                    VStack(alignment: .leading) {
+                        Text("Always move to the Trash")
+                        Text("Safe caches go to the Trash too, instead of being deleted for good, so you can put anything back. Space comes back when you empty the Trash.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
@@ -23,6 +30,11 @@ struct SettingsView: View {
                         Button("Set Up…") { model.showOnboarding = true }
                     }
                 }
+            } header: {
+                Text("Safety")
+            } footer: {
+                Text("Tidy never removes anything on its own. Every clean waits for you to pick items and press Clean.")
+                    .font(.caption)
             }
 
             Section("Categories in Smart Scan") {
@@ -32,30 +44,66 @@ struct SettingsView: View {
                                              if on { model.settings.enabledCategories.insert(category) }
                                              else { model.settings.enabledCategories.remove(category) }
                                          })) {
-                        Label(category.displayName, systemImage: category.symbol)
+                        VStack(alignment: .leading) {
+                            Label(category.displayName, systemImage: category.symbol)
+                            Text(category.summary).font(.caption).foregroundStyle(.secondary)
+                        }
                     }
                 }
             }
 
-            Section("Automatic clean") {
-                Toggle("Clean Safe items automatically", isOn: $model.settings.autoCleanEnabled)
-                Stepper("Every \(model.settings.autoCleanIntervalDays) days",
-                        value: $model.settings.autoCleanIntervalDays, in: 1...30)
-                    .disabled(!model.settings.autoCleanEnabled)
+            Section {
+                ForEach(model.settings.projectFolders, id: \.self) { path in
+                    HStack {
+                        Text(path).lineLimit(1).truncationMode(.middle)
+                        Spacer()
+                        Button(role: .destructive) {
+                            model.settings.projectFolders.removeAll { $0 == path }
+                        } label: { Image(systemName: "minus.circle") }
+                            .buttonStyle(.borderless)
+                            .accessibilityLabel("Remove \(path)")
+                    }
+                }
+                Button("Add Project Folder…") {
+                    let panel = NSOpenPanel()
+                    panel.canChooseDirectories = true
+                    panel.canChooseFiles = false
+                    panel.allowsMultipleSelection = true
+                    if panel.runModal() == .OK {
+                        for url in panel.urls where !model.settings.projectFolders.contains(url.path) {
+                            model.settings.projectFolders.append(url.path)
+                        }
+                    }
+                }
+            } header: {
+                Text("Where your code projects are")
+            } footer: {
+                Text("Tidy already looks in common places like Developer, Projects, Sites and Documents. Add a folder here if your projects live somewhere else. Tidy only lists build folders (like node_modules or vendor) of projects you have not touched for 30 days.")
+                    .font(.caption)
+            }
+
+            Section {
+                Toggle("Remind me to clean", isOn: $model.settings.remindersEnabled)
+                Stepper("Every \(model.settings.reminderIntervalDays) days",
+                        value: $model.settings.reminderIntervalDays, in: 1...60)
+                    .disabled(!model.settings.remindersEnabled)
                 Stepper("Also when free space is below \(Int(model.settings.lowSpaceThresholdGB)) GB",
                         value: $model.settings.lowSpaceThresholdGB, in: 5...200, step: 5)
-                    .disabled(!model.settings.autoCleanEnabled)
-                Text("The automatic clean only removes Safe items. Review items always wait for you.")
-                    .font(.caption).foregroundStyle(.secondary)
-                if let last = model.settings.lastAutoClean {
-                    LabeledContent("Last run", value: last.formatted(date: .abbreviated, time: .shortened))
+                    .disabled(!model.settings.remindersEnabled)
+                if let last = model.settings.lastReminder {
+                    LabeledContent("Last reminder", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
                 Toggle("Open Tidy at login", isOn: Binding(get: { model.apps.launchAtLogin },
                                                           set: { model.apps.setLaunchAtLogin($0) }))
+            } header: {
+                Text("Reminders")
+            } footer: {
+                Text("A reminder is only a notification. Tidy never scans or cleans by itself; you open Tidy and decide.")
+                    .font(.caption)
             }
 
             Section("Notifications and sound") {
-                Toggle("Notify me after a clean and when space is low", isOn: $model.settings.notificationsEnabled)
+                Toggle("Show notifications (reminders, low space, clean finished)", isOn: $model.settings.notificationsEnabled)
                 Toggle("Play a sound when a clean finishes", isOn: $model.settings.soundEnabled)
             }
 

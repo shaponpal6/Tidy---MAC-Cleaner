@@ -14,7 +14,7 @@ struct RootView: View {
                     ForEach([SidebarSection.dashboard, .smartScan]) { row($0) }
                 }
                 Section("Find space") {
-                    ForEach([SidebarSection.largeFiles, .diskMap, .duplicates, .apps]) { row($0) }
+                    ForEach([SidebarSection.largeFiles, .diskMap, .storageAudit, .duplicates, .apps]) { row($0) }
                 }
                 Section("Help") {
                     ForEach([SidebarSection.guide, .history, .settings]) { row($0) }
@@ -52,6 +52,7 @@ struct RootView: View {
         case .smartScan: SmartScanView()
         case .largeFiles: LargeFilesView()
         case .diskMap: DiskMapView()
+        case .storageAudit: StorageAuditView()
         case .duplicates: DuplicatesView()
         case .apps: AppsView()
         case .guide: GuideView()

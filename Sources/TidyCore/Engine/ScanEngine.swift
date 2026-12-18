@@ -71,16 +71,20 @@ public struct ScanEngine: Sendable {
                 if Task.isCancelled { throw CancellationError() }
                 guard measurement.bytes > 0 else { continue }
                 let tier = rule.tier(for: candidate.url, size: measurement.bytes)
+                let ruleReason = candidate.blockedReason == nil
+                    ? rule.blockReason(for: candidate.url, newestModification: measurement.newestModification, ctx: ctx)
+                    : nil
                 let reason = candidate.blockedReason
-                    ?? rule.blockReason(for: candidate.url, newestModification: measurement.newestModification, ctx: ctx)
+                    ?? ruleReason
                     ?? preflight(candidate.url, rule: rule, tier: tier, settings: settings)
+                let owner = ruleReason == nil ? nil : rule.blockingApp(for: candidate.url, ctx: ctx)
                 let item = JunkItem(
                     url: candidate.url, ruleID: rule.id, category: rule.category, tier: tier,
                     title: candidate.title, subtitle: candidate.subtitle.isEmpty ? rule.title : candidate.subtitle,
                     allocatedSize: measurement.bytes, fileCount: measurement.fileCount,
                     newestModification: measurement.newestModification, explanation: rule.explanation,
                     identity: FileIdentity.of(candidate.url), mode: rule.deletionOverride,
-                    blockedReason: reason)
+                    blockedReason: reason, blockedOwner: owner)
                 items.append(item)
                 onEvent(.found(item))
             }
@@ -130,6 +134,8 @@ public enum FullDiskAccess {
         "Trash (~/.Trash)",
         "Safari cache",
         "Caches of App Store apps (~/Library/Containers)",
+        "Mail attachments",
+        "iPhone and iPad backups",
         "Mail and Messages sizes in the Guide"
     ]
 

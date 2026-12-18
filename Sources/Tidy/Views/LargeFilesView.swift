@@ -49,17 +49,17 @@ struct LargeFilesView: View {
         }
         .quickLookPreview($previewURL)
         .confirmationDialog("Move \(lf.selection.count) files to the Trash?", isPresented: $confirming) {
-            Button(model.settings.dryRun ? "Dry Run" : "Move to Trash", role: .destructive) { lf.trashSelected(model: model) }
+            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { lf.trashSelected(model: model) }
         } message: {
             Text(model.settings.dryRun
-                 ? "Dry run is on, so nothing will move."
+                 ? "Practice mode is on, so nothing will move."
                  : "\(ByteFormat.string(lf.selectedBytes)) goes to the Trash. You can put it back from History or the Trash.")
         }
         .alert("Done", isPresented: Binding(get: { lf.lastResult != nil }, set: { if !$0 { lf.lastResult = nil } })) {
             Button("OK") { lf.lastResult = nil }
         } message: {
             if let r = lf.lastResult {
-                Text(r.dryRun ? "Dry run: \(r.entry.items.count) files would move to the Trash."
+                Text(r.dryRun ? "Practice run: \(r.entry.items.count) files would move to the Trash."
                               : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).")
             }
         }

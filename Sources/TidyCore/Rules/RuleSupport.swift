@@ -86,12 +86,16 @@ public protocol JunkRule: Sendable {
     var deletionOverride: DeletionMode? { get }
     /// True when the age check needs a fresh measurement at clean time.
     var needsFreshAgeCheck: Bool { get }
+    /// When an item is blocked because an app is running, a name pattern for
+    /// that app (see `OwnerMatch`), so the user can choose to quit it.
+    func blockingApp(for url: URL, ctx: ScanContext) -> String?
 }
 
 public extension JunkRule {
     func tier(for url: URL, size: Int64) -> Tier { tier }
     var deletionOverride: DeletionMode? { nil }
     var needsFreshAgeCheck: Bool { false }
+    func blockingApp(for url: URL, ctx: ScanContext) -> String? { nil }
 }
 
 // MARK: - Path patterns
@@ -210,19 +214,40 @@ public struct PathPattern: Sendable, Hashable {
 
 // MARK: - Owner checks
 
+/// Matches an owner pattern from a rule against a running app. Used by the
+/// app to offer "Quit app and scan again"; it never quits anything itself.
+public enum OwnerMatch {
+    /// `pattern` is either a glob ("google chrome", "com.adobe.*") or a cache
+    /// folder name ("com.tinyspeck.slackmacgap", "Slack").
+    public static func matches(_ pattern: String, bundleID: String?, name: String?, executable: String?) -> Bool {
+        let p = pattern.lowercased()
+        let values = [bundleID, name, executable].compactMap { $0?.lowercased() }
+        for value in values {
+            if PathPattern.match(p, value) { return true }
+            if !PathPattern.hasWildcard(p) && p.hasPrefix(value + ".") { return true }
+        }
+        return false
+    }
+}
+
 enum OwnerCheck {
     /// Owners are glob patterns matched against running executable names,
-    /// app names and bundle IDs (all lowercased).
+    /// app names and bundle IDs (all lowercased). Returns the running app's
+    /// own name (or ID) that matched, so messages name the real app.
     static func runningOwner(_ owners: [String], in processes: ProcessSnapshot) -> String? {
         for owner in owners {
             let pattern = owner.lowercased()
-            if processes.executableNames.contains(where: { PathPattern.match(pattern, $0) }) ||
-                processes.bundleNames.contains(where: { PathPattern.match(pattern, $0) }) ||
-                processes.bundleIdentifiers.contains(where: { PathPattern.match(pattern, $0) }) {
-                return owner
-            }
+            if let name = processes.bundleNames.sorted().first(where: { PathPattern.match(pattern, $0) }) { return name }
+            if let id = processes.bundleIdentifiers.sorted().first(where: { PathPattern.match(pattern, $0) }) { return id }
+            if let exe = processes.executableNames.sorted().first(where: { PathPattern.match(pattern, $0) }) { return exe }
         }
         return nil
+    }
+
+    /// "google chrome" -> "Google Chrome", "com.adobe.*" -> "com.adobe.*".
+    static func displayName(_ owner: String) -> String {
+        if owner.contains(".") || PathPattern.hasWildcard(owner) { return owner }
+        return owner.split(separator: " ").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
 }
 
@@ -317,9 +342,17 @@ public struct PathRule: JunkRule {
         return tier
     }
 
+    public func blockingApp(for url: URL, ctx: ScanContext) -> String? {
+        if let owner = OwnerCheck.runningOwner(owners, in: ctx.processes) { return owner }
+        if blockIfFolderOwnerRunning && ctx.processes.ownsCacheFolder(named: url.lastPathComponent) {
+            return url.lastPathComponent
+        }
+        return nil
+    }
+
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
         if let owner = OwnerCheck.runningOwner(owners, in: ctx.processes) {
-            return "\(owner) is running"
+            return "\(OwnerCheck.displayName(owner)) is running"
         }
         if blockIfFolderOwnerRunning && ctx.processes.ownsCacheFolder(named: url.lastPathComponent) {
             return "The app that owns this is running"

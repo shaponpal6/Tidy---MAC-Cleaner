@@ -46,7 +46,7 @@ public struct Cleaner: Sendable {
         self.history = history
     }
 
-    // MARK: Junk (Smart Scan and the scheduled run)
+    // MARK: Junk (Smart Scan, after the user confirmed)
 
     public func clean(_ items: [JunkItem], origin: CleanOrigin, settings: TidySettings,
                       processes: ProcessSnapshot? = nil, openFiles: OpenFilesSnapshot? = nil,
@@ -54,9 +54,6 @@ public struct Cleaner: Sendable {
         let freshProcesses = processes ?? (env.isLive ? ProcessSnapshot.capture() : .empty)
         let freshOpen = openFiles ?? (env.isLive ? OpenFilesSnapshot.capture() : .empty)
         let ctx = ScanContext(env: env, settings: settings, processes: freshProcesses, openFiles: freshOpen)
-        let validator = PathValidator(env: env,
-                                      allowlist: rules.flatMap { $0.allowedRoots(env: env, settings: settings) },
-                                      exclusions: settings.exclusionURLs)
         let before = env.isLive ? DiskInfo.read(volume: env.volume) : nil
         var done: [HistoryItem] = []
         var skipped: [SkippedItem] = []
@@ -70,13 +67,17 @@ public struct Cleaner: Sendable {
             }
             if Task.isCancelled { skip("Cancelled"); continue }
             // Hard rules that no caller can override.
-            if origin == .scheduled && item.tier != .safe { skip("Scheduled runs clean Safe items only"); continue }
+            // Tidy never cleans on its own: a scheduled origin removes nothing.
+            if origin == .scheduled { skip("Tidy never cleans automatically"); continue }
             guard item.tier == .safe || item.tier == .review else { skip(PathViolation.tierNotAllowed.description); continue }
             if let reason = item.blockedReason { skip(reason); continue }
             guard settings.enabledCategories.contains(item.category) else { skip("Category is turned off"); continue }
             guard let rule = rules.first(where: { $0.id == item.ruleID }) else { skip("Unknown rule"); continue }
 
-            // Re-validate right before deleting (safety rule 5).
+            // Re-validate right before deleting (safety rule 5), against this
+            // item's own rule only, never the union of every rule's folders.
+            let validator = PathValidator(env: env, allowlist: rule.allowedRoots(env: env, settings: settings),
+                                          exclusions: settings.exclusionURLs)
             let target: URL
             do {
                 target = try validator.validate(item.url, context: item.tier == .safe ? .safeClean : .reviewClean,
@@ -88,7 +89,10 @@ public struct Cleaner: Sendable {
             let newest = rule.needsFreshAgeCheck ? FileSizer.measure(target).newestModification : item.newestModification
             if let reason = rule.blockReason(for: target, newestModification: newest, ctx: ctx) { skip(reason); continue }
 
-            let mode = rule.deletionOverride ?? item.tier.deletionMode
+            var mode = rule.deletionOverride ?? item.tier.deletionMode
+            // "Always move to the Trash" keeps even Safe items recoverable.
+            // Emptying the Trash itself stays a permanent delete.
+            if settings.alwaysUseTrash && mode == .permanent && rule.deletionOverride == nil { mode = .trash }
             var record = HistoryItem(title: item.title, originalPath: target.path, trashPath: nil,
                                      mode: mode, bytes: item.allocatedSize, category: item.category)
             if settings.dryRun {
@@ -188,23 +192,5 @@ public struct Cleaner: Sendable {
             try? await history.append(entry)
         }
         return CleanResult(entry: entry, skipped: skipped)
-    }
-}
-
-/// The scheduled run: Safe categories only, then a notification by the app.
-public struct AutoCleaner: Sendable {
-    public let env: TidyEnvironment
-    public let history: HistoryStore
-
-    public init(env: TidyEnvironment, history: HistoryStore) {
-        self.env = env
-        self.history = history
-    }
-
-    public func run(settings: TidySettings) async throws -> CleanResult {
-        let engine = ScanEngine(env: env)
-        let report = try await engine.scan(settings: settings)
-        let safe = report.items.filter { $0.tier == .safe && $0.isCleanable }
-        return await Cleaner(env: env, history: history).clean(safe, origin: .scheduled, settings: settings)
     }
 }

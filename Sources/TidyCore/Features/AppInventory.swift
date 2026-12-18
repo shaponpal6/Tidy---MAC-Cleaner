@@ -1,4 +1,7 @@
 import Foundation
+#if canImport(CoreServices)
+import CoreServices
+#endif
 
 public struct InstalledApp: Identifiable, Sendable, Hashable {
     public var id: URL { url }
@@ -141,39 +144,99 @@ public struct AppInventory: Sendable {
     /// Apple's own IDs are never listed.
     public func leftovers(installed: [InstalledApp]) -> [Leftover] {
         var known = Set(installed.map { $0.bundleID.lowercased() })
-        for folder in env.systemApplicationFolders {
-            for url in appBundles(in: folder) {
-                if let id = Bundle(url: url)?.bundleIdentifier { known.insert(id.lowercased()) }
-            }
-        }
-        let fm = FileManager.default
+        known.formUnion(systemAppIDs())
         var found: [String: [AppFile]] = [:]
-        let locations = AppInventory.supportLocations.filter {
-            ["Library/Application Support", "Library/Caches", "Library/Containers", "Library/Preferences",
-             "Library/Saved Application State", "Library/HTTPStorages", "Library/WebKit"].contains($0.0)
-        }
-        for (relative, kind) in locations {
-            let folder = env.homePath(relative)
-            guard let entries = try? fm.contentsOfDirectory(atPath: folder.path) else { continue }
-            for entry in entries {
-                var id = entry
-                for suffix in [".plist", ".savedState", ".binarycookies"] where id.hasSuffix(suffix) {
-                    id = String(id.dropLast(suffix.count))
-                }
-                guard AppInventory.looksLikeBundleID(id) else { continue }
-                let lower = id.lowercased()
-                if lower.hasPrefix("com.apple.") || lower.hasPrefix("group.com.apple.") { continue }
-                if known.contains(lower) || known.contains(where: { lower.hasPrefix($0 + ".") || $0.hasPrefix(lower + ".") }) {
-                    continue
-                }
-                if ["local.tidy", "com.spxcircle.tidy"].contains(where: { lower.hasPrefix($0) }) { continue }
-                let url = folder.appendingPathComponent(entry)
-                let size = FileSizer.measure(url).bytes
-                guard size > 0 else { continue }
-                found[lower, default: []].append(AppFile(url: url, kind: kind, bytes: size, identity: FileIdentity.of(url)))
-            }
+        for entry in leftoverEntries(knownIDs: known) {
+            let size = FileSizer.measure(entry.url).bytes
+            guard size > 0 else { continue }
+            found[entry.bundleID, default: []].append(AppFile(url: entry.url, kind: entry.kind, bytes: size,
+                                                             identity: FileIdentity.of(entry.url)))
         }
         return found.map { Leftover(bundleID: $0.key, files: $0.value) }.sorted { $0.bytes > $1.bytes }
+    }
+
+    /// Where leftovers are looked for.
+    static let leftoverLocations: [(String, String)] = AppInventory.supportLocations.filter {
+        ["Library/Application Support", "Library/Caches", "Library/Containers", "Library/Preferences",
+         "Library/Saved Application State", "Library/HTTPStorages", "Library/WebKit"].contains($0.0)
+    }
+
+    /// Bundle IDs of every app in the Applications folders (and the system
+    /// ones), read quickly without measuring sizes.
+    public func installedBundleIDs() -> Set<String> {
+        var ids = systemAppIDs()
+        for folder in env.applicationFolders {
+            for url in appBundles(in: folder) {
+                if let id = Bundle(url: url)?.bundleIdentifier { ids.insert(id.lowercased()) }
+            }
+        }
+        return ids
+    }
+
+    func systemAppIDs() -> Set<String> {
+        var ids = Set<String>()
+        for folder in env.systemApplicationFolders {
+            for url in appBundles(in: folder) {
+                if let id = Bundle(url: url)?.bundleIdentifier { ids.insert(id.lowercased()) }
+            }
+        }
+        return ids
+    }
+
+    /// One support item of an app that seems to be gone.
+    public struct LeftoverEntry: Sendable, Hashable {
+        public let bundleID: String
+        public let url: URL
+        public let kind: String
+    }
+
+    /// Leftover items, not measured. Used by the Apps tab and Smart Scan.
+    public func leftoverEntries(knownIDs: Set<String>) -> [LeftoverEntry] {
+        let fm = FileManager.default
+        var result: [LeftoverEntry] = []
+        for (relative, kind) in AppInventory.leftoverLocations {
+            let folder = env.homePath(relative)
+            guard let entries = try? fm.contentsOfDirectory(atPath: folder.path) else { continue }
+            for entry in entries.sorted() {
+                guard let lower = AppInventory.bundleID(fromSupportName: entry) else { continue }
+                if AppInventory.isKnown(lower, in: knownIDs) { continue }
+                if env.isLive && AppInventory.launchServicesKnows(lower) { continue }
+                result.append(LeftoverEntry(bundleID: lower, url: folder.appendingPathComponent(entry), kind: kind))
+            }
+        }
+        return result
+    }
+
+    /// "com.foo.bar.plist" -> "com.foo.bar"; nil for names that are not a
+    /// third-party bundle ID.
+    public static func bundleID(fromSupportName name: String) -> String? {
+        var id = name
+        for suffix in [".plist", ".savedState", ".binarycookies"] where id.hasSuffix(suffix) {
+            id = String(id.dropLast(suffix.count))
+        }
+        guard looksLikeBundleID(id) else { return nil }
+        let lower = id.lowercased()
+        if lower.hasPrefix("com.apple.") || lower.hasPrefix("group.com.apple.") { return nil }
+        if ["local.tidy", "com.spxcircle.tidy"].contains(where: { lower.hasPrefix($0) }) { return nil }
+        return lower
+    }
+
+    /// True when an installed app has this ID, or is its parent or child
+    /// (helpers and extensions share the app's ID as a prefix).
+    static func isKnown(_ id: String, in known: Set<String>) -> Bool {
+        known.contains(id) || known.contains(where: { id.hasPrefix($0 + ".") || $0.hasPrefix(id + ".") })
+    }
+
+    /// Asks Launch Services whether any app with this ID exists anywhere on
+    /// the Mac (another folder, another disk), so it is not called a leftover.
+    public static func launchServicesKnows(_ id: String) -> Bool {
+        #if canImport(CoreServices)
+        guard let unmanaged = LSCopyApplicationURLsForBundleIdentifier(id as CFString, nil) else { return false }
+        let urls = unmanaged.takeRetainedValue() as NSArray
+        return urls.count > 0
+        #else
+        return false
+        #endif
     }
 
     static func looksLikeBundleID(_ name: String) -> Bool {

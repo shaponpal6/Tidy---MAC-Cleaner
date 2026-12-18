@@ -9,7 +9,7 @@ struct HistoryView: View {
         Group {
             if model.historyEntries.isEmpty {
                 EmptyStateView(symbol: "clock.arrow.circlepath", title: "No history yet",
-                               message: "Every clean is recorded here, including dry runs and scheduled cleans.")
+                               message: "Every clean is recorded here, including practice runs.")
             } else {
                 List {
                     ForEach(model.historyEntries) { entry in
@@ -38,7 +38,7 @@ struct HistoryView: View {
             HStack {
                 Text(entry.origin.displayName).font(.headline)
                 if entry.dryRun {
-                    Label("Dry run", systemImage: "testtube.2").font(.caption)
+                    Label("Practice run", systemImage: "testtube.2").font(.caption)
                         .padding(.horizontal, 6).background(.quaternary, in: Capsule())
                 }
                 Spacer()

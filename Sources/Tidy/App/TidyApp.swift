@@ -56,7 +56,7 @@ struct TidyApp: App {
 }
 
 /// Keeps Tidy running in the menu bar after the window closes, so the
-/// schedule keeps working.
+/// reminders keep working.
 final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { false }
 }

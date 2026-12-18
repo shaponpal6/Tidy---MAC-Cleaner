@@ -3,6 +3,7 @@ import Foundation
 /// Which engine removed something.
 public enum CleanOrigin: String, Codable, Sendable {
     case smartScan
+    /// Only for history written by Tidy 0.1. Tidy no longer cleans on its own.
     case scheduled
     case largeFiles
     case duplicates
@@ -11,7 +12,7 @@ public enum CleanOrigin: String, Codable, Sendable {
     public var displayName: String {
         switch self {
         case .smartScan: "Smart Scan"
-        case .scheduled: "Scheduled clean"
+        case .scheduled: "Automatic clean (old version)"
         case .largeFiles: "Large Files"
         case .duplicates: "Duplicates"
         case .apps: "Apps"

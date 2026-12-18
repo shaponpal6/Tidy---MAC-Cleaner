@@ -3,7 +3,7 @@ import Foundation
 /// Where a delete request comes from. Each engine has its own, stricter or
 /// looser, set of places it may touch.
 public enum DeletionContext: Sendable, Equatable {
-    /// Safe tier from Smart Scan or the scheduled run: permanent delete,
+    /// Safe tier from Smart Scan, after the user confirmed: permanent delete,
     /// allowlist only (safety rules 1 and 3).
     case safeClean
     /// Review tier ticked by the user: moved to the Trash, allowlist only.

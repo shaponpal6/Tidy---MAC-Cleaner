@@ -56,6 +56,10 @@ public struct GeneralCachesRule: JunkRule {
         return .safe
     }
 
+    public func blockingApp(for url: URL, ctx: ScanContext) -> String? {
+        ctx.processes.ownsCacheFolder(named: url.lastPathComponent) ? url.lastPathComponent : nil
+    }
+
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
         if ctx.processes.ownsCacheFolder(named: url.lastPathComponent) { return "The app that owns this is running" }
         if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
@@ -148,6 +152,10 @@ public struct UnavailableSimulatorsRule: JunkRule {
         return RuleOutput(candidates: result)
     }
 
+    public func blockingApp(for url: URL, ctx: ScanContext) -> String? {
+        OwnerCheck.runningOwner(owners, in: ctx.processes)
+    }
+
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
         if let owner = OwnerCheck.runningOwner(owners, in: ctx.processes) { return "\(owner) is running" }
         if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
@@ -164,39 +172,84 @@ public struct UnavailableSimulatorsRule: JunkRule {
     }
 }
 
-/// Android & JS: node_modules folders of projects untouched for 30 days.
-/// Review only: they are re-created with `npm install`.
-public struct NodeModulesRule: JunkRule {
-    public let id = "js.nodeModules"
-    public let category = CategoryID.androidJS
-    public let title = "node_modules of idle projects"
+/// Project build files: node_modules, vendor, target, Pods and similar
+/// folders inside projects nobody changed in 30 days. Review only, because a
+/// project needs an install or build step before it runs again.
+public struct ProjectArtifactsRule: JunkRule {
+    public let id = "projects.buildArtifacts"
+    public let category = CategoryID.projects
+    public let title = "Build files of idle projects"
     public let tier = Tier.review
     public let explanation = Explanation(
-        what: "Installed JavaScript packages of a project you have not changed in 30 days.",
-        ifDeleted: "The project needs `npm install` (or yarn/pnpm) before it runs again. Your code is not touched.",
+        what: "Downloaded packages and build output inside a project you have not changed in 30 days.",
+        ifDeleted: "Moved to the Trash. Your code is never touched. Run the install or build command (npm install, composer install, pod install, cargo build...) before the project runs again.",
         recreation: .onNextUse)
 
     public static let idleDays: Double = 30
-    /// Where projects usually live. Only these are searched, five levels deep.
-    static let projectFolders = ["Developer", "Projects", "projects", "Code", "code", "dev", "Dev",
-                                 "src", "Sites", "GitHub", "Documents", "Desktop", "Work", "work"]
+
+    /// Folder name -> files that must sit next to it, so a folder only counts
+    /// when it really belongs to that kind of project.
+    static let artifacts: [String: [String]] = [
+        "node_modules": ["package.json"],
+        ".next": ["package.json"],
+        ".nuxt": ["package.json"],
+        ".svelte-kit": ["package.json"],
+        ".parcel-cache": ["package.json"],
+        ".turbo": ["package.json"],
+        ".angular": ["angular.json"],
+        "vendor": ["composer.json"],
+        "target": ["Cargo.toml", "pom.xml"],
+        "Pods": ["Podfile"],
+        ".build": ["Package.swift"],
+        ".dart_tool": ["pubspec.yaml"],
+        "build": ["pubspec.yaml", "build.gradle", "build.gradle.kts"],
+        ".gradle": ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"],
+        ".venv": ["pyproject.toml", "requirements.txt", "setup.py"],
+        "venv": ["pyproject.toml", "requirements.txt", "setup.py"]
+    ]
+
+    /// The command that brings each folder back, shown as the subtitle.
+    static let restoreHint: [String: String] = [
+        "node_modules": "npm install", "vendor": "composer install", "Pods": "pod install",
+        "target": "cargo build / mvn package", ".build": "swift build", ".dart_tool": "flutter pub get",
+        ".venv": "pip install", "venv": "pip install"
+    ]
+
+    /// Folders that might be committed to git (for example a WordPress
+    /// plugin's vendor folder). They are only listed when .gitignore names them.
+    static let mayBeCommitted: Set<String> = ["vendor", "build", "Pods", "target"]
+
+    /// Where projects usually live. Only these are searched, seven levels deep.
+    static let defaultProjectFolders = ["Developer", "Projects", "projects", "Code", "code", "dev", "Dev",
+                                        "src", "Sites", "Local Sites", "Herd", "www", "htdocs", "GitHub",
+                                        "repos", "Repos", "workspace", "Workspace", "Documents", "Desktop",
+                                        "Work", "work"]
+
+    /// Never searched into: big data folders that hold no projects.
+    static let skippedFolders: Set<String> = ["library", "applications", "uploads", "dist", "coverage",
+                                              "photos library.photoslibrary", "movies", "music"]
 
     public init() {}
 
+    func searchRoots(_ env: TidyEnvironment, settings: TidySettings) -> [URL] {
+        ProjectArtifactsRule.defaultProjectFolders.map { env.homePath($0) }
+            + settings.projectFolders.map { URL(fileURLWithPath: $0) }
+    }
+
     public func allowedRoots(env: TidyEnvironment, settings: TidySettings) -> [AllowedRoot] {
-        // node_modules may live in Documents or Desktop: a named, rebuildable
-        // folder, so it is a specifically identified exception (safety rule 3).
-        NodeModulesRule.projectFolders.map { AllowedRoot(env.homePath($0), allowsPersonalFolder: true) }
+        // Build folders may live in Documents or Desktop: named, rebuildable
+        // folders, so they are a specifically identified exception (safety rule 3).
+        searchRoots(env, settings: settings).map { AllowedRoot($0, allowsPersonalFolder: true) }
     }
 
     public func candidates(_ ctx: ScanContext) throws -> RuleOutput {
         var result: [Candidate] = []
         var seen = Set<String>()
-        for name in NodeModulesRule.projectFolders {
-            let base = ctx.env.homePath(name)
+        for base in searchRoots(ctx.env, settings: ctx.settings) {
             guard PathPattern.isRealDirectory(base) else { continue }
             let real = (PathValidator.realPath(base) ?? base).path.lowercased()
-            guard !seen.contains(real) else { continue }
+            // Skip a folder already searched, or one inside another search root.
+            guard !seen.contains(where: { real == $0 || real.hasPrefix($0 + "/") }) else { continue }
             seen.insert(real)
             try search(base, depth: 0, into: &result, ctx: ctx)
         }
@@ -205,55 +258,82 @@ public struct NodeModulesRule: JunkRule {
 
     private func search(_ folder: URL, depth: Int, into result: inout [Candidate], ctx: ScanContext) throws {
         try Task.checkCancellation()
-        guard depth <= 5 else { return }
+        guard depth <= 7 else { return }
         let fm = FileManager.default
         guard let children = try? fm.contentsOfDirectory(atPath: folder.path) else { return }
-        for name in children where !name.hasPrefix(".") {
+        for name in children {
             let url = folder.appendingPathComponent(name)
-            guard PathPattern.isRealDirectory(url) else { continue }
-            if name == "node_modules" {
-                if fm.fileExists(atPath: folder.appendingPathComponent("package.json").path) {
-                    result.append(Candidate(url: url, title: folder.lastPathComponent, subtitle: prettyParent(url, ctx.env)))
-                }
+            if ProjectArtifactsRule.matches(url) {
+                guard PathPattern.isRealDirectory(url) else { continue }
+                let project = folder.lastPathComponent
+                let hint = ProjectArtifactsRule.restoreHint[name].map { " · then \($0)" } ?? ""
+                result.append(Candidate(url: url, title: "\(project) · \(name)",
+                                        subtitle: prettyParent(url, ctx.env) + hint))
                 continue
             }
+            if name.hasPrefix(".") { continue }
+            guard PathPattern.isRealDirectory(url) else { continue }
+            if ProjectArtifactsRule.artifacts[name] != nil { continue }   // e.g. a vendor folder with no composer.json
             let ext = url.pathExtension.lowercased()
             if PathValidator.packageExtensions.contains(ext) { continue }
-            if ["library", "applications", "pods", "build", "dist", "vendor"].contains(name.lowercased()) { continue }
+            if ProjectArtifactsRule.skippedFolders.contains(name.lowercased()) { continue }
             try search(url, depth: depth + 1, into: &result, ctx: ctx)
+        }
+    }
+
+    /// True when `url` is a build folder of a known kind with its project file
+    /// next to it, and is not something that may be committed to git.
+    static func matches(_ url: URL) -> Bool {
+        let name = url.lastPathComponent
+        guard let markers = artifacts[name] else { return false }
+        let project = url.deletingLastPathComponent()
+        let fm = FileManager.default
+        guard markers.contains(where: { fm.fileExists(atPath: project.appendingPathComponent($0).path) }) else {
+            return false
+        }
+        if mayBeCommitted.contains(name) && fm.fileExists(atPath: project.appendingPathComponent(".git").path) {
+            return gitIgnores(name, in: project)
+        }
+        return true
+    }
+
+    /// A simple read of the project's .gitignore: does a line name the folder?
+    static func gitIgnores(_ name: String, in project: URL) -> Bool {
+        guard let text = try? String(contentsOf: project.appendingPathComponent(".gitignore"), encoding: .utf8) else {
+            return false
+        }
+        let wanted: Set<String> = [name, "/" + name, name + "/", "/" + name + "/", name + "/*", "/" + name + "/*"]
+        return text.split(whereSeparator: \.isNewline).contains { line in
+            wanted.contains(line.trimmingCharacters(in: .whitespaces))
         }
     }
 
     public var needsFreshAgeCheck: Bool { true }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if OwnerCheck.runningOwner(["node", "npm", "yarn", "pnpm", "bun"], in: ctx.processes) != nil &&
-            ctx.openFiles.anyOpen(at: url) {
-            return "In use by a running Node process"
-        }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
         // The project's own files, not the packages, decide if it is idle.
         let project = url.deletingLastPathComponent()
-        if let touched = NodeModulesRule.projectLastTouched(project),
-           ctx.now.timeIntervalSince(touched) < NodeModulesRule.idleDays * 86_400 {
-            return "Project changed in the last \(Int(NodeModulesRule.idleDays)) days"
+        if let touched = ProjectArtifactsRule.projectLastTouched(project),
+           ctx.now.timeIntervalSince(touched) < ProjectArtifactsRule.idleDays * 86_400 {
+            return "Project changed in the last \(Int(ProjectArtifactsRule.idleDays)) days"
         }
         return nil
     }
 
-    /// Newest modification among the project's top-level files (not node_modules).
+    /// Newest modification among the project's top-level files (not build folders).
     static func projectLastTouched(_ project: URL) -> Date? {
         let keys: [URLResourceKey] = [.contentModificationDateKey]
         guard let children = try? FileManager.default.contentsOfDirectory(at: project, includingPropertiesForKeys: keys) else {
             return nil
         }
         return children
-            .filter { $0.lastPathComponent != "node_modules" }
+            .filter { artifacts[$0.lastPathComponent] == nil && $0.lastPathComponent != ".DS_Store" }
             .compactMap { try? $0.resourceValues(forKeys: Set(keys)).contentModificationDate }
             .max()
     }
 
     public func stillMatches(_ url: URL, ctx: ScanContext) -> Bool {
-        url.lastPathComponent == "node_modules" &&
-            FileManager.default.fileExists(atPath: url.deletingLastPathComponent().appendingPathComponent("package.json").path)
+        ProjectArtifactsRule.matches(url)
     }
 }

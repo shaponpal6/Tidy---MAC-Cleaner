@@ -4,12 +4,13 @@ import TidyCore
 import UserNotifications
 
 /// Runs inside the app (the menu bar keeps it alive). Every ~30 minutes it
-/// records free space, warns about low space, and runs the automatic clean
-/// when the policy says so. The automatic clean only ever removes Safe items.
+/// records free space and, only if the user turned reminders on, posts a
+/// notification suggesting a scan. It never scans and never deletes:
+/// every clean in Tidy starts from the user's own click and confirmation.
 @MainActor
 final class Scheduler {
     private let model: AppModel
-    private let activity = NSBackgroundActivityScheduler(identifier: "local.tidy.Tidy.autoclean")
+    private let activity = NSBackgroundActivityScheduler(identifier: "local.tidy.Tidy.reminders")
     private var running = false
     private var started = false
     private let lowSpaceWarningKey = "lastLowSpaceWarning"
@@ -42,25 +43,12 @@ final class Scheduler {
         warnIfLow(disk)
 
         let settings = model.settings
-        guard model.phase != .scanning, model.phase != .cleaning,
-              let reason = AutoCleanPolicy.decide(settings: settings, now: Date(), availableBytes: disk.available)
+        guard settings.notificationsEnabled,
+              let reason = ReminderPolicy.decide(settings: settings, now: Date(), availableBytes: disk.available)
         else { return }
-
-        let cleaner = AutoCleaner(env: model.env, history: model.history)
-        do {
-            let result = try await Task.detached(priority: .utility) {
-                try await cleaner.run(settings: settings)
-            }.value
-            model.settings.lastAutoClean = Date()
-            await model.loadHistory()
-            await model.refreshDisk()
-            if settings.notificationsEnabled, !result.entry.items.isEmpty {
-                Notifier.post(title: Self.title(for: reason, dryRun: result.dryRun),
-                              body: Self.body(for: result))
-            }
-        } catch {
-            NSLog("Tidy: automatic clean failed: \(error.localizedDescription)")
-        }
+        model.settings.lastReminder = Date()
+        Notifier.post(title: Self.title(for: reason),
+                      body: "Open Tidy and press Scan to see what can go. Nothing is removed until you confirm.")
     }
 
     private func warnIfLow(_ disk: DiskInfo) {
@@ -74,23 +62,11 @@ final class Scheduler {
                       body: "\(ByteFormat.string(disk.available)) free. Open Tidy to see what can go.")
     }
 
-    static func title(for reason: AutoCleanPolicy.Trigger, dryRun: Bool) -> String {
-        let prefix = dryRun ? "Dry run: " : ""
+    static func title(for reason: ReminderPolicy.Reason) -> String {
         switch reason {
-        case .weekly: return prefix + "Weekly clean finished"
-        case .lowSpace: return prefix + "Low space clean finished"
+        case .weekly: return "Time for a Tidy scan"
+        case .lowSpace: return "Free space is low"
         }
-    }
-
-    static func body(for result: CleanResult) -> String {
-        if result.dryRun {
-            return "Would free \(ByteFormat.string(result.freedPermanently)). Nothing was deleted."
-        }
-        var parts = ["Freed \(ByteFormat.string(result.freedPermanently)) for good."]
-        if result.movedToTrash > 0 {
-            parts.append("Moved \(ByteFormat.string(result.movedToTrash)) to the Trash.")
-        }
-        return parts.joined(separator: " ")
     }
 }
 

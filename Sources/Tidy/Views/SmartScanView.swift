@@ -35,6 +35,19 @@ struct SmartScanView: View {
             }
         }
         .sheet(isPresented: $confirming) { ConfirmCleanSheet() }
+        .confirmationDialog(quitTitle, isPresented: Binding(get: { model.quitRequest != nil },
+                                                          set: { if !$0 { model.quitRequest = nil } }),
+                            presenting: model.quitRequest) { request in
+            Button("Quit and Scan Again") { model.confirmQuit(request) }
+            Button("Cancel", role: .cancel) { model.quitRequest = nil }
+        } message: { request in
+            Text("Tidy will ask \(request.names.joined(separator: ", ")) to quit normally, so it can ask you to save anything open. Then Tidy scans again. Nothing is deleted until you press Clean. About \(ByteFormat.string(request.bytes)) is waiting on this app.")
+        }
+    }
+
+    private var quitTitle: String {
+        guard let request = model.quitRequest else { return "Quit app?" }
+        return "Quit \(request.names.joined(separator: ", "))?"
     }
 
     // MARK: Idle
@@ -43,7 +56,7 @@ struct SmartScanView: View {
         VStack(spacing: Tokens.Space.m) {
             Image(systemName: "sparkles").font(.system(size: 56)).foregroundStyle(Tokens.Palette.accent)
             Text("Find what's safe to remove").font(Tokens.Font.title)
-            Text("Tidy looks at caches, logs and developer leftovers. It never touches your documents or source code.")
+            Text("Tidy looks at caches, logs, app leftovers, developer files and old backups. It only lists them. Nothing is removed until you choose and confirm.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 420)
             Button("Start Smart Scan") { model.startScan() }
                 .buttonStyle(.borderedProminent).controlSize(.large)
@@ -84,6 +97,7 @@ struct SmartScanView: View {
                 ScrollView {
                     VStack(alignment: .leading, spacing: Tokens.Space.m) {
                         summaryHeader
+                        blockedApps
                         folderRequests
                         categoryGrid(interactive: true)
                         unreadable
@@ -95,7 +109,7 @@ struct SmartScanView: View {
         }
         .safeAreaInset(edge: .bottom) {
             SelectionBar(selectedBytes: model.selectedBytes, count: model.selectedItems.count) {
-                Button(model.settings.dryRun ? "Dry Run Clean" : "Clean") { confirming = true }
+                Button(model.settings.dryRun ? "Practice Clean…" : "Clean…") { confirming = true }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.selectedItems.isEmpty)
                     .keyboardShortcut(.return, modifiers: .command)
@@ -122,6 +136,29 @@ struct SmartScanView: View {
             CountUpBytes(target: bytes, font: Tokens.Font.number)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    /// Apps whose caches were skipped because they are open. Quitting is
+    /// offered, never done without the user's yes.
+    @ViewBuilder private var blockedApps: some View {
+        if let report = model.report, report.blockedBytes > 0 {
+            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                Label("\(ByteFormat.string(report.blockedBytes)) is skipped because it is in use", systemImage: "pause.circle")
+                    .font(.headline)
+                Text("Tidy never removes files of an app that is open. Quit an app if you want its files included.")
+                    .font(.caption).foregroundStyle(.secondary)
+                let owners = report.blockingOwners
+                ForEach(0..<min(5, owners.count), id: \.self) { index in
+                    HStack {
+                        Text(owners[index].owner)
+                        Spacer()
+                        Text(ByteFormat.string(owners[index].bytes)).monospacedDigit().foregroundStyle(.secondary)
+                        Button("Quit…") { model.askToQuit(owner: owners[index].owner) }.controlSize(.small)
+                    }
+                }
+            }
+            .tidyCard()
+        }
     }
 
     @ViewBuilder private var folderRequests: some View {
@@ -267,7 +304,8 @@ private struct CategoryDetailView: View {
     @State private var expanded: UUID?
 
     var body: some View {
-        let items = model.items(in: category)
+        @Bindable var model = model
+        let items = model.visibleItems(in: category)
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Button {
@@ -275,6 +313,12 @@ private struct CategoryDetailView: View {
                 } label: { Label("All categories", systemImage: "chevron.left") }
                     .keyboardShortcut(.cancelAction)
                 Spacer()
+                TextField("Search", text: $model.scanSearch)
+                    .textFieldStyle(.roundedBorder).frame(maxWidth: 180)
+                Picker("Sort", selection: $model.scanSort) {
+                    ForEach(ScanSort.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .fixedSize()
                 Menu("Select") {
                     Button("All Safe") { model.setAll(in: category, tier: .safe, selected: true) }
                     Button("All Review") { model.setAll(in: category, tier: .review, selected: true) }
@@ -289,7 +333,10 @@ private struct CategoryDetailView: View {
             .padding(Tokens.Space.s)
             HStack {
                 Image(systemName: category.symbol).font(.title2).foregroundStyle(Tokens.Palette.accent)
-                Text(category.displayName).font(Tokens.Font.title)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(category.displayName).font(Tokens.Font.title)
+                    Text(category.summary).font(.caption).foregroundStyle(.secondary)
+                }
                 Spacer()
                 RollingBytes(bytes: items.reduce(0) { $0 + $1.allocatedSize })
             }
@@ -313,8 +360,8 @@ private struct CategoryDetailView: View {
 
     private func sectionNote(_ tier: Tier) -> String {
         switch tier {
-        case .safe: "Deleted for good. Apps rebuild these."
-        case .review: "Moved to the Trash, so you can put them back."
+        case .safe: model.settings.alwaysUseTrash ? "Moved to the Trash. Apps rebuild these." : "Deleted for good. Apps rebuild these."
+        case .review: "Not ticked for you. Check each one before you tick it."
         default: "Tidy won't remove these."
         }
     }
@@ -331,7 +378,13 @@ private struct CategoryDetailView: View {
                     Text(item.title)
                     Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
                     if let reason = item.blockedReason {
-                        Label(reason, systemImage: "pause.circle").font(.caption).foregroundStyle(Tokens.Palette.review)
+                        HStack(spacing: Tokens.Space.xs) {
+                            Label(reason, systemImage: "pause.circle").font(.caption).foregroundStyle(Tokens.Palette.review)
+                            if let owner = item.blockedOwner {
+                                Button("Quit app…") { model.askToQuit(owner: owner) }
+                                    .buttonStyle(.link).font(.caption)
+                            }
+                        }
                     }
                 }
                 Spacer()
@@ -348,7 +401,7 @@ private struct CategoryDetailView: View {
                 HStack {
                     Button("Show in Finder") { Finder.reveal(item.url) }
                     Button("Never Touch This") {
-                        model.settings.exclusions.append(item.url.path)
+                        if !model.settings.exclusions.contains(item.url.path) { model.settings.exclusions.append(item.url.path) }
                         model.selectedIDs.remove(item.id)
                     }
                 }
@@ -366,30 +419,63 @@ private struct CategoryDetailView: View {
 
 // MARK: - Confirm sheet
 
+/// The last look before anything is removed. Nothing happens until the
+/// user presses the button here.
 private struct ConfirmCleanSheet: View {
     @Environment(AppModel.self) private var model
     @Environment(\.dismiss) private var dismiss
+    @State private var showReview = false
 
     var body: some View {
         let items = model.selectedItems
-        let permanent = items.filter { $0.deletionMode == .permanent }
-        let trash = items.filter { $0.deletionMode == .trash }
+        let toTrash: (JunkItem) -> Bool = { item in
+            item.deletionMode == .trash ||
+                (model.settings.alwaysUseTrash && item.deletionMode == .permanent && item.tier == .safe)
+        }
+        let permanent = items.filter { $0.deletionMode == .permanent && !toTrash($0) }
+        let trash = items.filter(toTrash)
+        let review = items.filter { $0.tier == .review }
         VStack(alignment: .leading, spacing: Tokens.Space.m) {
-            Text(model.settings.dryRun ? "Dry run" : "Clean \(items.count) items?").font(Tokens.Font.title)
+            Text(model.settings.dryRun ? "Practice run" : "Clean \(items.count) items?").font(Tokens.Font.title)
             if model.settings.dryRun {
-                Text("Dry run is on. Tidy will check every item and record what it would remove, but delete nothing.")
-                    .foregroundStyle(.secondary)
+                VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+                    Text("Practice mode is on. Tidy will check every item and record what it would remove, but delete nothing.")
+                        .foregroundStyle(.secondary)
+                    Button("Turn Off Practice Mode") { model.settings.dryRun = false }
+                        .controlSize(.small)
+                }
             }
-            row(symbol: "trash.slash", title: "Deleted for good",
-                detail: "\(permanent.count) Safe caches. Apps rebuild them.",
-                bytes: permanent.reduce(0) { $0 + $1.allocatedSize })
-            row(symbol: "trash", title: "Moved to the Trash",
-                detail: "\(trash.count) items. Space comes back when you empty the Trash.",
-                bytes: trash.reduce(0) { $0 + $1.allocatedSize })
+            if !permanent.isEmpty {
+                row(symbol: "trash.slash", title: "Deleted for good",
+                    detail: "\(permanent.count) items that apps rebuild by themselves.",
+                    bytes: permanent.reduce(0) { $0 + $1.allocatedSize })
+            }
+            if !trash.isEmpty {
+                row(symbol: "trash", title: "Moved to the Trash",
+                    detail: "\(trash.count) items. You can put them back from History or the Trash. Space comes back when you empty the Trash.",
+                    bytes: trash.reduce(0) { $0 + $1.allocatedSize })
+            }
+            if !review.isEmpty {
+                DisclosureGroup("You picked \(review.count) Review items", isExpanded: $showReview) {
+                    ScrollView {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(review) { item in
+                                HStack {
+                                    Text(item.title).lineLimit(1)
+                                    Spacer()
+                                    Text(ByteFormat.string(item.allocatedSize)).monospacedDigit().foregroundStyle(.secondary)
+                                }
+                                .font(.callout)
+                            }
+                        }
+                    }
+                    .frame(maxHeight: 160)
+                }
+            }
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(model.settings.dryRun ? "Run Dry Run" : "Clean") {
+                Button(model.settings.dryRun ? "Run Practice" : "Clean Now") {
                     dismiss()
                     model.clean()
                 }
@@ -398,7 +484,7 @@ private struct ConfirmCleanSheet: View {
             }
         }
         .padding(Tokens.Space.l)
-        .frame(width: 460)
+        .frame(width: 480)
     }
 
     private func row(symbol: String, title: String, detail: String, bytes: Int64) -> some View {

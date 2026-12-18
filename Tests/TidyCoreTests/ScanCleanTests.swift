@@ -88,16 +88,40 @@ final class ScanCleanTests: XCTestCase {
         XCTAssertTrue(box.exists(archive))
     }
 
-    func testScheduledRunSkipsReviewItems() async throws {
+    func testScheduledOriginRemovesNothing() async throws {
         let archive = "Library/Developer/Xcode/Archives/2026-01-01/MyApp 1.0.xcarchive"
         try box.file(archive + "/Info.plist")
         try seedDerivedData()
         let s = settings(dryRun: false)
         let report = try await scan(s)
         let history = HistoryStore(env: box.env)
-        _ = await Cleaner(env: box.env, history: history).clean(report.items, origin: .scheduled, settings: s)
-        XCTAssertTrue(box.exists(archive), "a scheduled run must never touch Review items")
+        let result = await Cleaner(env: box.env, history: history).clean(report.items, origin: .scheduled, settings: s)
+        XCTAssertTrue(box.exists(archive), "Tidy never cleans on its own")
+        XCTAssertTrue(box.exists("Library/Developer/Xcode/DerivedData/App-abc"), "Tidy never cleans on its own")
+        XCTAssertEqual(result.freedPermanently, 0)
+        XCTAssertEqual(result.movedToTrash, 0)
+    }
+
+    func testAlwaysUseTrashMovesSafeItemsToTheTrash() async throws {
+        try seedDerivedData()
+        var s = settings(dryRun: false)
+        s.alwaysUseTrash = true
+        let report = try await scan(s)
+        let items = report.items.filter { $0.ruleID == "xcode.derivedData" }
+        XCTAssertEqual(items.count, 2)
+        let history = HistoryStore(env: box.env)
+        let result = await Cleaner(env: box.env, history: history).clean(items, origin: .smartScan, settings: s)
+        XCTAssertEqual(result.freedPermanently, 0)
+        XCTAssertGreaterThan(result.movedToTrash, 0)
         XCTAssertFalse(box.exists("Library/Developer/Xcode/DerivedData/App-abc"))
+
+        // Put everything back, so the test leaves nothing in the real Trash.
+        let all = await history.entries()
+        let entry = try XCTUnwrap(all.last)
+        for item in entry.items where item.trashPath != nil {
+            try await history.restore(entryID: entry.id, itemID: item.id)
+        }
+        XCTAssertTrue(box.exists("Library/Developer/Xcode/DerivedData/App-abc"))
     }
 
     func testReplacementAfterScanIsCaught() async throws {

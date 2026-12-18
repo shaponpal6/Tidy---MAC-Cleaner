@@ -3,7 +3,7 @@ import SwiftUI
 import TidyCore
 
 enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
-    case dashboard, smartScan, largeFiles, diskMap, duplicates, apps, guide, history, settings
+    case dashboard, smartScan, largeFiles, diskMap, storageAudit, duplicates, apps, guide, history, settings
     var id: String { rawValue }
 
     var title: String {
@@ -12,6 +12,7 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         case .smartScan: "Smart Scan"
         case .largeFiles: "Large Files"
         case .diskMap: "Disk Map"
+        case .storageAudit: "Storage Audit"
         case .duplicates: "Duplicates"
         case .apps: "Apps"
         case .guide: "Guide"
@@ -26,6 +27,7 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         case .smartScan: "sparkles"
         case .largeFiles: "doc.text.magnifyingglass"
         case .diskMap: "square.grid.3x3.square"
+        case .storageAudit: "list.bullet.rectangle.portrait"
         case .duplicates: "plus.square.on.square"
         case .apps: "app.badge"
         case .guide: "book"
@@ -34,12 +36,25 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         }
     }
 
-    /// Cmd-1 ... Cmd-9.
-    var shortcut: KeyEquivalent { KeyEquivalent(Character("\((SidebarSection.allCases.firstIndex(of: self) ?? 0) + 1)")) }
+    /// Cmd-1 ... Cmd-9, and Cmd-, for Settings.
+    var shortcut: KeyEquivalent {
+        if self == .settings { return KeyEquivalent(",") }
+        let index = (SidebarSection.allCases.firstIndex(of: self) ?? 0) + 1
+        return KeyEquivalent(Character(String(min(index, 9))))
+    }
 }
 
 enum ScanPhase: Equatable {
     case idle, scanning, results, cleaning, done
+}
+
+/// How the items of a category are ordered in Smart Scan.
+enum ScanSort: String, CaseIterable, Identifiable {
+    case size, name, age
+    var id: String { rawValue }
+    var title: String {
+        switch self { case .size: "Size"; case .name: "Name"; case .age: "Oldest first" }
+    }
 }
 
 /// Usage of the disk by broad category, for the Dashboard.
@@ -82,6 +97,10 @@ final class AppModel {
     var cleanProgress: Double = 0
     var cleanCurrent = ""
     var lastResult: CleanResult?
+    var scanSearch = ""
+    var scanSort: ScanSort = .size
+    /// App the user asked to quit (shown in a confirmation first).
+    var quitRequest: QuitRequest?
     private var scanTask: Task<Void, Never>?
     private var lastPathUpdate = Date.distantPast
 
@@ -93,6 +112,7 @@ final class AppModel {
     let apps: AppsModel
     let guide: GuideModel
     let diskMap: DiskMapModel
+    let audit: AuditModel
 
     init() {
         let env = TidyEnvironment.live
@@ -105,6 +125,7 @@ final class AppModel {
         apps = AppsModel(env: env)
         guide = GuideModel(env: env)
         diskMap = DiskMapModel(env: env)
+        audit = AuditModel(env: env)
         showOnboarding = !hasFullDiskAccess && !UserDefaults.standard.bool(forKey: "onboardingDismissed")
     }
 
@@ -231,6 +252,68 @@ final class AppModel {
         (report?.items ?? liveItems).filter { $0.category == category }
     }
 
+    /// The items of a category after the search box and the sort order.
+    func visibleItems(in category: CategoryID) -> [JunkItem] {
+        var list = items(in: category)
+        let query = scanSearch.trimmingCharacters(in: .whitespaces)
+        if !query.isEmpty {
+            list = list.filter {
+                $0.title.localizedCaseInsensitiveContains(query) || $0.subtitle.localizedCaseInsensitiveContains(query)
+                    || $0.url.path.localizedCaseInsensitiveContains(query)
+            }
+        }
+        switch scanSort {
+        case .size: list.sort { $0.allocatedSize > $1.allocatedSize }
+        case .name: list.sort { $0.title.localizedCaseInsensitiveCompare($1.title) == .orderedAscending }
+        case .age: list.sort { ($0.newestModification ?? .distantFuture) < ($1.newestModification ?? .distantFuture) }
+        }
+        return list
+    }
+
+    // MARK: Apps that block items
+
+    /// Running apps that match a rule's owner pattern. Only regular apps
+    /// (with a Dock icon) are offered; background tools are never quit.
+    func runningApps(for owner: String) -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter { app in
+            app.activationPolicy == .regular &&
+                app.bundleIdentifier != Bundle.main.bundleIdentifier &&
+                OwnerMatch.matches(owner, bundleID: app.bundleIdentifier, name: app.localizedName,
+                                   executable: app.executableURL?.lastPathComponent)
+        }
+    }
+
+    /// Ask the user before quitting: sets `quitRequest`, which shows a dialog.
+    func askToQuit(owner: String) {
+        let apps = runningApps(for: owner)
+        guard !apps.isEmpty else {
+            errorMessage = "That app is not open as a regular app, so Tidy cannot ask it to quit. Quit it yourself, then scan again."
+            return
+        }
+        let names = Array(Set(apps.compactMap(\.localizedName))).sorted()
+        let bytes = (report?.items ?? []).filter { $0.blockedOwner == owner }.reduce(Int64(0)) { $0 + $1.allocatedSize }
+        quitRequest = QuitRequest(owner: owner, names: names, bytes: bytes)
+    }
+
+    /// Runs only after the user confirmed the dialog. Asks the apps to quit
+    /// normally (they may ask to save documents), then scans again.
+    func confirmQuit(_ request: QuitRequest) {
+        quitRequest = nil
+        let apps = runningApps(for: request.owner)
+        for app in apps { app.terminate() }
+        Task { [weak self] in
+            for _ in 0..<20 where apps.contains(where: { !$0.isTerminated }) {
+                try? await Task.sleep(for: .milliseconds(250))
+            }
+            guard let self else { return }
+            if apps.contains(where: { !$0.isTerminated }) {
+                self.errorMessage = "\(request.names.joined(separator: ", ")) did not quit yet. It may be waiting for you to save something."
+            }
+            self.phase = .idle
+            self.startScan()
+        }
+    }
+
     /// Categories ordered by size: cards reorder when the scan finishes.
     var categoriesBySize: [CategoryID] {
         let source = report?.items ?? liveItems
@@ -341,4 +424,12 @@ final class AppModel {
         await loadHistory()
         await refreshDisk()
     }
+}
+
+/// "Quit Chrome and scan again?" — confirmed by the user before anything quits.
+struct QuitRequest: Identifiable, Equatable {
+    var id: String { owner }
+    let owner: String
+    let names: [String]
+    let bytes: Int64
 }

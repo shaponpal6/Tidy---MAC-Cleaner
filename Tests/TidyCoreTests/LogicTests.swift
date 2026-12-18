@@ -2,41 +2,48 @@ import Foundation
 import XCTest
 @testable import TidyCore
 
-final class AutoCleanPolicyTests: XCTestCase {
+final class ReminderPolicyTests: XCTestCase {
     let now = Date(timeIntervalSince1970: 1_800_000_000)
     let gb: Int64 = 1_000_000_000
 
-    func testWeeklyWhenNeverRun() {
-        XCTAssertEqual(AutoCleanPolicy.decide(settings: TidySettings(), now: now, availableBytes: 200 * gb), .weekly)
+    private func enabled() -> TidySettings {
+        var s = TidySettings()
+        s.remindersEnabled = true
+        return s
+    }
+
+    func testOffByDefault() {
+        XCTAssertNil(ReminderPolicy.decide(settings: TidySettings(), now: now, availableBytes: 1 * gb),
+                     "reminders stay off until the user turns them on")
+    }
+
+    func testRemindsWhenNeverReminded() {
+        XCTAssertEqual(ReminderPolicy.decide(settings: enabled(), now: now, availableBytes: 200 * gb), .weekly)
     }
 
     func testNothingWhenRecentAndPlentyOfSpace() {
-        var s = TidySettings()
-        s.lastAutoClean = now.addingTimeInterval(-86_400)
-        XCTAssertNil(AutoCleanPolicy.decide(settings: s, now: now, availableBytes: 200 * gb))
+        var s = enabled()
+        s.lastReminder = now.addingTimeInterval(-86_400)
+        XCTAssertNil(ReminderPolicy.decide(settings: s, now: now, availableBytes: 200 * gb))
     }
 
-    func testLowSpaceTriggersAfterCooldown() {
-        var s = TidySettings()
-        s.lastAutoClean = now.addingTimeInterval(-7 * 3600)
-        XCTAssertEqual(AutoCleanPolicy.decide(settings: s, now: now, availableBytes: 10 * gb), .lowSpace)
-        s.lastAutoClean = now.addingTimeInterval(-3600)
-        XCTAssertNil(AutoCleanPolicy.decide(settings: s, now: now, availableBytes: 10 * gb))
-    }
-
-    func testDisabled() {
-        var s = TidySettings()
-        s.autoCleanEnabled = false
-        XCTAssertNil(AutoCleanPolicy.decide(settings: s, now: now, availableBytes: 1 * gb))
+    func testLowSpaceAfterCooldown() {
+        var s = enabled()
+        s.lastReminder = now.addingTimeInterval(-25 * 3600)
+        XCTAssertEqual(ReminderPolicy.decide(settings: s, now: now, availableBytes: 10 * gb), .lowSpace)
+        s.lastReminder = now.addingTimeInterval(-3600)
+        XCTAssertNil(ReminderPolicy.decide(settings: s, now: now, availableBytes: 10 * gb))
     }
 }
 
 final class SettingsTests: XCTestCase {
-    func testDefaultsAreSafe() {
+    func testDefaultsNeverActOnTheirOwn() {
         let s = TidySettings()
-        XCTAssertTrue(s.dryRun, "first runs must be dry runs")
+        XCTAssertFalse(s.remindersEnabled, "reminders are opt-in")
+        XCTAssertFalse(s.alwaysUseTrash)
         XCTAssertEqual(s.lowSpaceThresholdGB, 30)
-        XCTAssertEqual(s.autoCleanIntervalDays, 7)
+        XCTAssertEqual(s.reminderIntervalDays, 7)
+        XCTAssertEqual(s.settingsVersion, TidySettings.currentVersion)
     }
 
     func testOldSettingsFileStillLoads() throws {
@@ -44,6 +51,16 @@ final class SettingsTests: XCTestCase {
         let s = try JSONDecoder().decode(TidySettings.self, from: json)
         XCTAssertFalse(s.dryRun)
         XCTAssertEqual(s.enabledCategories, Set(CategoryID.allCases))
+    }
+
+    func testOldSettingsKeepPracticeModeAndGetNewCategories() throws {
+        let json = Data(#"{"dryRun": true, "enabledCategories": ["general"], "autoCleanEnabled": true}"#.utf8)
+        let s = try JSONDecoder().decode(TidySettings.self, from: json)
+        XCTAssertTrue(s.dryRun, "a saved choice is kept")
+        XCTAssertFalse(s.remindersEnabled, "the old automatic clean does not turn into anything")
+        XCTAssertTrue(s.enabledCategories.contains(.general))
+        XCTAssertTrue(CategoryID.addedInV2.isSubset(of: s.enabledCategories))
+        XCTAssertFalse(s.enabledCategories.contains(.browsersChat), "a category the user turned off stays off")
     }
 
     func testRoundTrip() throws {
