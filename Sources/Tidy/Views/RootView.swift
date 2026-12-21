@@ -11,10 +11,10 @@ struct RootView: View {
         NavigationSplitView {
             List(selection: $model.selection) {
                 Section {
-                    ForEach([SidebarSection.dashboard, .smartScan]) { row($0) }
+                    ForEach([SidebarSection.dashboard, .smartScan, .performance, .monitor]) { row($0) }
                 }
                 Section("Find space") {
-                    ForEach([SidebarSection.largeFiles, .diskMap, .storageAudit, .duplicates, .apps]) { row($0) }
+                    ForEach([SidebarSection.diskMap, .appData, .downloads, .devTools, .admin, .largeFiles, .storageAudit, .duplicates, .apps]) { row($0) }
                 }
                 Section("Help") {
                     ForEach([SidebarSection.guide, .history, .settings]) { row($0) }
@@ -23,8 +23,14 @@ struct RootView: View {
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
             .safeAreaInset(edge: .bottom) { SidebarDiskFooter().padding(Tokens.Space.s) }
         } detail: {
-            detail
-                .navigationTitle(model.selection.title)
+            VStack(spacing: 0) {
+                LicenseBanner()
+                PermissionBanner()
+                detail
+            }
+            .navigationTitle(model.selection.title)
+            .task(id: model.selection) { model.refreshPermissions(); model.license.refresh() }
+            .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.license.refresh() }
         }
         .sheet(isPresented: $model.showOnboarding) { OnboardingView() }
         .alert("Tidy", isPresented: Binding(get: { model.errorMessage != nil },
@@ -50,8 +56,14 @@ struct RootView: View {
         switch model.selection {
         case .dashboard: DashboardView()
         case .smartScan: SmartScanView()
+        case .performance: PerformanceView()
+        case .monitor: MonitorView()
         case .largeFiles: LargeFilesView()
         case .diskMap: DiskMapView()
+        case .appData: AppDataView()
+        case .downloads: DownloadsView()
+        case .devTools: DevToolsView()
+        case .admin: AdminView()
         case .storageAudit: StorageAuditView()
         case .duplicates: DuplicatesView()
         case .apps: AppsView()

@@ -6,6 +6,7 @@ struct DiskMapView: View {
     @Environment(AppModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered: URL?
+    @State private var confirming = false
 
     var body: some View {
         let map = model.diskMap
@@ -19,8 +20,32 @@ struct DiskMapView: View {
             }
         }
         .task { if map.nodes.isEmpty { map.load() } }
+        .safeAreaInset(edge: .bottom) {
+            if !map.selection.isEmpty {
+                SelectionBar(selectedBytes: map.selectedBytes, count: map.selection.count) {
+                    Button("Move to Trash…") { confirming = true }.buttonStyle(.borderedProminent).disabled(map.working)
+                }
+            }
+        }
+        .confirmationDialog("Move \(map.selection.count) items to the Trash?", isPresented: $confirming) {
+            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { map.trashSelected(model: model) }
+        } message: {
+            Text(model.settings.dryRun ? "Practice mode is on, so nothing will move."
+                 : "\(ByteFormat.string(map.selectedBytes)) goes to the Trash. Tidy refuses system files, source code, git projects, keys and Apple data, and tells you which it skipped.")
+        }
+        .alert("Done", isPresented: Binding(get: { map.lastResult != nil }, set: { if !$0 { map.lastResult = nil } })) {
+            Button("OK") { map.lastResult = nil }
+        } message: {
+            if let r = map.lastResult {
+                let why = r.skipped.first.map { " First skipped: \($0.title) (\($0.reason))." } ?? ""
+                Text(r.dryRun ? "Practice run: \(r.entry.items.count) items would move."
+                     : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).\(why)")
+            }
+        }
         .toolbar {
             ToolbarItemGroup {
+                Button("Home", systemImage: "house") { map.go(toFolder: model.env.home) }
+                Button("Library", systemImage: "books.vertical") { map.go(toFolder: model.env.homePath("Library")) }
                 Button("Whole Disk", systemImage: "internaldrive") { map.goToRoot() }
                 Button("Refresh", systemImage: "arrow.clockwise") { map.load(refresh: true) }
             }
@@ -81,7 +106,8 @@ struct DiskMapView: View {
     }
 
     private func list(_ map: DiskMapModel) -> some View {
-        List(map.nodes) { node in
+        @Bindable var map = map
+        return List(map.nodes, selection: $map.selection) { node in
             HStack {
                 Image(systemName: node.canOpen ? "folder" : (node.isPackage ? "shippingbox" : "doc"))
                     .foregroundStyle(.secondary)
@@ -93,6 +119,7 @@ struct DiskMapView: View {
             .onTapGesture(count: 2) { map.open(node) }
             .contextMenu {
                 Button("Show in Finder") { Finder.reveal(node.url) }
+                Button("Copy Path") { Finder.copy(node.url.path) }
                 if node.canOpen { Button("Open") { map.open(node) } }
             }
         }

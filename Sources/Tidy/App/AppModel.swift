@@ -3,15 +3,21 @@ import SwiftUI
 import TidyCore
 
 enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
-    case dashboard, smartScan, largeFiles, diskMap, storageAudit, duplicates, apps, guide, history, settings
+    case dashboard, smartScan, performance, monitor, largeFiles, diskMap, appData, downloads, devTools, admin, storageAudit, duplicates, apps, guide, history, settings
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .dashboard: "Dashboard"
         case .smartScan: "Smart Scan"
+        case .performance: "Performance"
+        case .monitor: "Monitor"
         case .largeFiles: "Large Files"
-        case .diskMap: "Disk Map"
+        case .diskMap: "Space Explorer"
+        case .appData: "App Data"
+        case .downloads: "Downloads"
+        case .devTools: "Dev Tools & Extras"
+        case .admin: "System (Admin)"
         case .storageAudit: "Storage Audit"
         case .duplicates: "Duplicates"
         case .apps: "Apps"
@@ -25,14 +31,33 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: "gauge.with.dots.needle.67percent"
         case .smartScan: "sparkles"
+        case .performance: "speedometer"
+        case .monitor: "chart.line.uptrend.xyaxis"
         case .largeFiles: "doc.text.magnifyingglass"
         case .diskMap: "square.grid.3x3.square"
+        case .appData: "externaldrive.badge.person.crop"
+        case .downloads: "arrow.down.circle"
+        case .devTools: "wrench.and.screwdriver"
+        case .admin: "lock.shield"
         case .storageAudit: "list.bullet.rectangle.portrait"
         case .duplicates: "plus.square.on.square"
         case .apps: "app.badge"
         case .guide: "book"
         case .history: "clock.arrow.circlepath"
         case .settings: "gearshape"
+        }
+    }
+
+    /// Permissions this page needs to see everything. Checked every time the
+    /// page opens, and again when the user returns from System Settings.
+    var requiredPermissions: [TidyPermission] {
+        switch self {
+        case .smartScan, .storageAudit, .apps: [.fullDiskAccess]
+        case .downloads: [.fullDiskAccess, .downloads]
+        case .appData: [.fullDiskAccess]
+        case .largeFiles, .duplicates, .diskMap: [.fullDiskAccess, .desktop, .documents, .downloads]
+        case .dashboard: [.fullDiskAccess]
+        default: []
         }
     }
 
@@ -113,6 +138,13 @@ final class AppModel {
     let guide: GuideModel
     let diskMap: DiskMapModel
     let audit: AuditModel
+    let appData: AppDataModel
+    let downloads: DownloadsModel
+    let devTools: DevToolsModel
+    let admin: AdminModel
+    let performance: PerformanceModel
+    let monitor: MonitorModel
+    let license: LicenseModel
 
     init() {
         let env = TidyEnvironment.live
@@ -126,6 +158,13 @@ final class AppModel {
         guide = GuideModel(env: env)
         diskMap = DiskMapModel(env: env)
         audit = AuditModel(env: env)
+        appData = AppDataModel(env: env)
+        downloads = DownloadsModel(env: env)
+        devTools = DevToolsModel(env: env)
+        admin = AdminModel(env: env)
+        performance = PerformanceModel(env: env)
+        monitor = MonitorModel(env: env)
+        license = LicenseModel(env: env)
         showOnboarding = !hasFullDiskAccess && !UserDefaults.standard.bool(forKey: "onboardingDismissed")
     }
 
@@ -141,6 +180,14 @@ final class AppModel {
     func refreshFullDiskAccess() {
         hasFullDiskAccess = FullDiskAccess.isGranted()
         if hasFullDiskAccess { showOnboarding = false }
+        refreshPermissions()
+    }
+
+    /// Permissions the selected page needs and does not have yet.
+    var missingPermissions: [TidyPermission] = []
+
+    func refreshPermissions() {
+        missingPermissions = PermissionCenter.missing(selection.requiredPermissions)
     }
 
     func loadUsage() async {

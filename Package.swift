@@ -12,7 +12,8 @@ let package = Package(
     ],
     products: [
         .library(name: "TidyCore", targets: ["TidyCore"]),
-        .executable(name: "Tidy", targets: ["Tidy"])
+        .executable(name: "Tidy", targets: ["Tidy"]),
+        .executable(name: "tidy-license", targets: ["tidy-license"])
     ],
     targets: [
         // UI-free engine: every scan, size, safety and delete decision lives here.
@@ -26,6 +27,12 @@ let package = Package(
             name: "Tidy",
             dependencies: ["TidyCore"],
             path: "Sources/Tidy"
+        ),
+        // Seller-only tool: makes the signing key pair and license keys.
+        .executableTarget(
+            name: "tidy-license",
+            dependencies: ["TidyCore"],
+            path: "Sources/tidy-license"
         ),
         .testTarget(
             name: "TidyCoreTests",

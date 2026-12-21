@@ -13,6 +13,9 @@ public enum DeletionContext: Sendable, Equatable {
     case userPicked
     /// Apps: the app bundle plus its own support files, Trash only.
     case appRemoval(bundleID: String, appName: String)
+    /// Space Explorer and App Data: any folder or file the user picks in their
+    /// own home (including app data inside ~/Library), Trash only.
+    case explorer
 }
 
 /// A folder a rule may clean inside. The root itself is never deleted.
@@ -206,6 +209,8 @@ public struct PathValidator: Sendable {
             try checkUserPicked(canonical, home: home)
         case .appRemoval(let bundleID, let appName):
             try checkAppRemoval(canonical, home: home, bundleID: bundleID, appName: appName)
+        case .explorer:
+            try checkExplorer(canonical, home: home)
         }
 
         // 8. Same file as at scan time (safety rule 5).
@@ -308,6 +313,39 @@ public struct PathValidator: Sendable {
             for blocked in ["Library", ".Trash"] {
                 if canonical.isSameOrDescendant(of: home.appendingPathComponent(blocked)) {
                     throw PathViolation.outsideAllowlist
+                }
+            }
+        }
+        try PathValidator.checkNotInsidePackage(canonical, below: inHome ? home : shared)
+    }
+
+    /// ~/Library folders that hold the system's or the user's own data, not
+    /// app caches. Never offered in the Explorer.
+    static let protectedLibraryFolders: Set<String> = [
+        "keychains", "preferences", "mobile documents", "accounts", "mail", "messages", "calendars",
+        "reminders", "addressbook", "safari", "photos", "biome", "assistant", "metadata", "identityservices",
+        "suggestions", "trial", "cloudstorage", "syncedpreferences", "passes", "cookies", "homekit",
+        "sharedfilelists", "knowledge", "intents", "daemon containers", "com.apple.icloud.searchpartyd"
+    ]
+
+    private func checkExplorer(_ canonical: URL, home: URL) throws {
+        let shared = URL(fileURLWithPath: "/Users/Shared")
+        let inHome = canonical.isStrictDescendant(of: home)
+        guard inHome || canonical.isStrictDescendant(of: shared) else { throw PathViolation.outsideAllowlist }
+        if inHome {
+            let trash = home.appendingPathComponent(".Trash")
+            if canonical.isSameOrDescendant(of: trash) { throw PathViolation.outsideAllowlist }
+            let library = home.appendingPathComponent("Library")
+            if canonical.isStrictDescendant(of: library) {
+                let below = canonical.tidyComponents.dropFirst(library.tidyComponents.count).map { $0.lowercased() }
+                // Never a whole ~/Library folder such as Application Support.
+                guard below.count >= 2 else { throw PathViolation.rootPath }
+                if PathValidator.protectedLibraryFolders.contains(below[0]) {
+                    throw PathViolation.locked("~/Library/\(below[0]) holds your accounts or personal data")
+                }
+                // Apple's own app data, wherever it sits below ~/Library.
+                if below[1].hasPrefix("com.apple.") || below[1].hasPrefix("group.com.apple.") || below[1] == "apple" {
+                    throw PathViolation.locked("Apple system data")
                 }
             }
         }

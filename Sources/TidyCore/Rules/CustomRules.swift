@@ -181,7 +181,7 @@ public struct ProjectArtifactsRule: JunkRule {
     public let title = "Build files of idle projects"
     public let tier = Tier.review
     public let explanation = Explanation(
-        what: "Downloaded packages and build output inside a project you have not changed in 30 days.",
+        what: "Downloaded packages and build output inside a project you have not changed for the number of days set in Settings.",
         ifDeleted: "Moved to the Trash. Your code is never touched. Run the install or build command (npm install, composer install, pod install, cargo build...) before the project runs again.",
         recreation: .onNextUse)
 
@@ -232,7 +232,14 @@ public struct ProjectArtifactsRule: JunkRule {
     public init() {}
 
     func searchRoots(_ env: TidyEnvironment, settings: TidySettings) -> [URL] {
-        ProjectArtifactsRule.defaultProjectFolders.map { env.homePath($0) }
+        // Every normal folder in the home folder is searched, not only
+        // well-known names, because people keep projects anywhere.
+        let homeFolders = ((try? FileManager.default.contentsOfDirectory(atPath: env.home.path)) ?? [])
+            .filter { !$0.hasPrefix(".") && !ProjectArtifactsRule.skippedFolders.contains($0.lowercased())
+                && !["pictures", "public", "downloads"].contains($0.lowercased()) }
+            .map { env.homePath($0) }
+            .filter { PathPattern.isRealDirectory($0) }
+        return ProjectArtifactsRule.defaultProjectFolders.map { env.homePath($0) } + homeFolders
             + settings.projectFolders.map { URL(fileURLWithPath: $0) }
     }
 
@@ -314,9 +321,10 @@ public struct ProjectArtifactsRule: JunkRule {
         if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
         // The project's own files, not the packages, decide if it is idle.
         let project = url.deletingLastPathComponent()
-        if let touched = ProjectArtifactsRule.projectLastTouched(project),
-           ctx.now.timeIntervalSince(touched) < ProjectArtifactsRule.idleDays * 86_400 {
-            return "Project changed in the last \(Int(ProjectArtifactsRule.idleDays)) days"
+        let idleDays = Double(ctx.settings.projectIdleDays)
+        if idleDays > 0, let touched = ProjectArtifactsRule.projectLastTouched(project),
+           ctx.now.timeIntervalSince(touched) < idleDays * 86_400 {
+            return "Project changed in the last \(Int(idleDays)) days"
         }
         return nil
     }

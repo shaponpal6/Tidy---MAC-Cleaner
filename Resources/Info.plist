@@ -8,6 +8,8 @@
     <string>Tidy</string>
     <key>CFBundleExecutable</key>
     <string>Tidy</string>
+    <key>CFBundleIconFile</key>
+    <string>AppIcon</string>
     <key>CFBundleIdentifier</key>
     <string>local.tidy.Tidy</string>
     <key>CFBundleInfoDictionaryVersion</key>
@@ -29,6 +31,6 @@
     <key>NSHighResolutionCapable</key>
     <true/>
     <key>NSHumanReadableCopyright</key>
-    <string>Built locally. Not for distribution.</string>
+    <string>© 2026 Shapon Pal. All rights reserved.</string>
 </dict>
 </plist>

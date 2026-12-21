@@ -22,6 +22,7 @@ struct TidyApp: App {
                 .task {
                     Notifier.requestPermission()
                     scheduler.start()
+                    model.monitor.start(model: model)
                 }
         }
         .windowToolbarStyle(.unified)
@@ -48,10 +49,25 @@ struct TidyApp: App {
             MenuBarView()
                 .environment(model)
         } label: {
-            Image(systemName: "sparkles")
-                .accessibilityLabel("Tidy")
+            HStack(spacing: 4) {
+                Image(systemName: "sparkles")
+                if model.settings.menuBarLiveStats, let live = model.monitor.live {
+                    Text(Self.liveText(live)).monospacedDigit()
+                }
+            }
+            .accessibilityLabel("Tidy")
         }
         .menuBarExtraStyle(.window)
+    }
+}
+
+extension TidyApp {
+    /// "M 72% C 31%": memory in use and CPU busy.
+    static func liveText(_ s: SystemSnapshot) -> String {
+        var parts: [String] = []
+        if let m = s.memory, m.total > 0 { parts.append("M \(Int(Double(m.used) / Double(m.total) * 100))%") }
+        if let c = s.cpu { parts.append("C \(Int(c.busy * 100))%") }
+        return parts.joined(separator: " ")
     }
 }
 

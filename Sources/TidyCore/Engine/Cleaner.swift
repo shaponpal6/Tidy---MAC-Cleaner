@@ -66,6 +66,7 @@ public struct Cleaner: Sendable {
                 skipped.append(SkippedItem(title: item.title, path: item.url.path, reason: reason))
             }
             if Task.isCancelled { skip("Cancelled"); continue }
+            if CleanGate.isLocked && !settings.dryRun { skip(CleanGate.reason); continue }
             // Hard rules that no caller can override.
             // Tidy never cleans on its own: a scheduled origin removes nothing.
             if origin == .scheduled { skip("Tidy never cleans automatically"); continue }
@@ -140,7 +141,7 @@ public struct Cleaner: Sendable {
         // Only these contexts are valid here; the safe/review contexts are
         // for rule-based cleaning and never reach this function.
         switch context {
-        case .userPicked, .appRemoval: break
+        case .userPicked, .appRemoval, .explorer: break
         case .safeClean, .reviewClean:
             let skippedAll = files.map { SkippedItem(title: $0.title, path: $0.url.path, reason: "Wrong context") }
             return await finish(origin: origin, dryRun: settings.dryRun, done: [], skipped: skippedAll,
@@ -151,6 +152,7 @@ public struct Cleaner: Sendable {
             progress(index, files.count, file.title)
             func skip(_ reason: String) { skipped.append(SkippedItem(title: file.title, path: file.url.path, reason: reason)) }
             if Task.isCancelled { skip("Cancelled"); continue }
+            if CleanGate.isLocked && !settings.dryRun { skip(CleanGate.reason); continue }
             let target: URL
             do {
                 target = try validator.validate(file.url, context: context, expectedIdentity: file.identity)

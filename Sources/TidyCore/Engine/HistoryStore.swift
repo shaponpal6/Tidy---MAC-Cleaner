@@ -8,6 +8,11 @@ public enum CleanOrigin: String, Codable, Sendable {
     case largeFiles
     case duplicates
     case apps
+    case explorer
+    case appData
+    case downloads
+    case devTools
+    case admin
 
     public var displayName: String {
         switch self {
@@ -16,6 +21,11 @@ public enum CleanOrigin: String, Codable, Sendable {
         case .largeFiles: "Large Files"
         case .duplicates: "Duplicates"
         case .apps: "Apps"
+        case .explorer: "Space Explorer"
+        case .appData: "App Data"
+        case .downloads: "Downloads"
+        case .devTools: "Developer Tools"
+        case .admin: "System (administrator)"
         }
     }
 }

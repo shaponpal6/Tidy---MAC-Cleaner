@@ -2,7 +2,7 @@
 
 A safe, native cleaner for macOS 26 (Apple silicon). It's built with Swift, SwiftUI and Swift Concurrency, and it has no third-party dependencies.
 
-> **Status: unbuilt and untested.** Version 0.2 was written on top of your 0.1 code in an environment without a macOS SDK or a Swift compiler, so it has never been compiled or run. Expect a round of small compile errors on the first build (see *Things to check first* below). Fix them in Claude Code, run the tests, then try a practice run before a real clean.
+> **Status:** builds cleanly with `swift build` (Swift 6.2, macOS 26). Tests need full Xcode (XCTest is not in the Command Line Tools). Run a practice run before a real clean. See `docs/V2_MASTER_PLAN.md` for the roadmap.
 
 ---
 

@@ -96,6 +96,9 @@ final class DiskMapModel {
     var path: [URL] = []
     var nodes: [DiskNode] = []
     var loading = false
+    var selection: Set<URL> = []
+    var lastResult: CleanResult?
+    var working = false
     private var task: Task<Void, Never>?
 
     init(env: TidyEnvironment) {
@@ -133,6 +136,35 @@ final class DiskMapModel {
     func goToRoot() {
         path = [URL(fileURLWithPath: "/")]
         load()
+    }
+
+    func go(toFolder url: URL) {
+        path = [url]
+        selection = []
+        load()
+    }
+
+    var selectedNodes: [DiskNode] { nodes.filter { selection.contains($0.url) } }
+    var selectedBytes: Int64 { selectedNodes.reduce(0) { $0 + $1.bytes } }
+
+    /// Moves what the user picked to the Trash. The validator decides what is
+    /// allowed; anything it refuses comes back in `lastResult.skipped`.
+    func trashSelected(model: AppModel) {
+        let picked = selectedNodes.map { PickedFile(url: $0.url, bytes: $0.bytes, identity: FileIdentity.of($0.url)) }
+        guard !picked.isEmpty else { return }
+        working = true
+        let cleaner = Cleaner(env: env, history: model.history)
+        let settings = model.settings
+        Task { [weak self] in
+            let result = await cleaner.trash(picked, origin: .explorer, context: .explorer, settings: settings)
+            guard let self else { return }
+            self.lastResult = result
+            self.working = false
+            self.selection = []
+            await model.loadHistory()
+            await model.refreshDisk()
+            if !settings.dryRun { self.load(refresh: true) }
+        }
     }
 }
 

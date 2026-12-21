@@ -1,0 +1,163 @@
+import AppKit
+import SwiftUI
+import TidyCore
+
+/// Developer leftovers (older Android and Gradle versions, Homebrew, Docker),
+/// Time Machine snapshots, and stray files. Nothing is ticked for you.
+struct DevToolsView: View {
+    @Environment(AppModel.self) private var model
+    @State private var confirmVersions = false
+    @State private var confirmStrays = false
+    @State private var pendingAction: ToolAction?
+
+    var body: some View {
+        let dev = model.devTools
+        @Bindable var bindable = dev
+        ScrollView {
+            VStack(alignment: .leading, spacing: Tokens.Space.m) {
+                DryRunBanner()
+                if !dev.scanned && !dev.scanning {
+                    EmptyStateView(symbol: "wrench.and.screwdriver", title: "Developer tools and extras",
+                                   message: "Finds older Android SDK and Gradle versions and stray files, and lets you preview Homebrew and Docker cleanups. Everything is previewed first and asks before it runs.")
+                    Button("Scan") { dev.scan() }.buttonStyle(.borderedProminent)
+                        .frame(maxWidth: .infinity)
+                } else if dev.scanning {
+                    ProgressView("Looking…").frame(maxWidth: .infinity, minHeight: 200)
+                } else {
+                    versionsSection(dev, bindable)
+                    actionsSection(dev)
+                    snapshotsSection(dev)
+                    straysSection(dev, bindable)
+                }
+            }
+            .padding(Tokens.Space.m)
+        }
+        .toolbar {
+            ToolbarItem { Button("Rescan", systemImage: "arrow.clockwise") { dev.scan() }.disabled(dev.scanning) }
+        }
+        .confirmationDialog("Move \(dev.versionSelection.count) versions to the Trash?", isPresented: $confirmVersions) {
+            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { dev.trashVersions(model: model) }
+        } message: { Text("They go to the Trash. Android Studio or Gradle downloads a version again if a project needs it.") }
+        .confirmationDialog("Move \(dev.selectedStrays.count) items to the Trash?", isPresented: $confirmStrays) {
+            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { dev.trashStrays(model: model) }
+        } message: { Text("Check each one first. These may be real work saved in the wrong place.") }
+        .confirmationDialog(pendingAction?.title ?? "", isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } })) {
+            if let action = pendingAction {
+                Button(model.settings.dryRun ? "Practice Run" : "Run Cleanup", role: .destructive) { dev.run(action, model: model) }
+            }
+        } message: { Text(pendingAction?.risk ?? "") }
+        .alert("Developer Tools", isPresented: Binding(get: { dev.actionMessage != nil }, set: { if !$0 { dev.actionMessage = nil } })) {
+            Button("OK") { dev.actionMessage = nil }
+        } message: { Text(dev.actionMessage ?? "") }
+        .alert("Done", isPresented: Binding(get: { dev.lastResult != nil }, set: { if !$0 { dev.lastResult = nil } })) {
+            Button("OK") { dev.lastResult = nil }
+        } message: {
+            if let r = dev.lastResult {
+                Text(r.dryRun ? "Practice run: \(r.entry.items.count) items would move."
+                     : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)\(r.skipped.first.map { ": " + $0.reason } ?? "").")
+            }
+        }
+    }
+
+    // MARK: Sections
+
+    private func versionsSection(_ dev: DevToolsModel, _ b: DevToolsModel) -> some View {
+        @Bindable var b = b
+        return VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            Text("Android SDK and Gradle versions").font(Tokens.Font.title)
+            if dev.versions.isEmpty {
+                Text("No Android SDK or Gradle versions found.").foregroundStyle(.secondary)
+            } else {
+                Table(dev.versions, selection: $b.versionSelection) {
+                    TableColumn("Component") { (v: DevVersion) in
+                        VStack(alignment: .leading) {
+                            Text("\(v.group) \(v.version)")
+                            Text(v.advice).font(.caption).foregroundStyle(v.isNewest ? .orange : .secondary)
+                        }
+                    }
+                    TableColumn("Size") { Text(ByteFormat.string($0.bytes)).monospacedDigit() }.width(90)
+                }
+                .frame(height: min(320, CGFloat(dev.versions.count) * 44 + 40))
+                HStack {
+                    Spacer()
+                    Text(ByteFormat.string(dev.selectedVersions.reduce(0) { $0 + $1.bytes })).foregroundStyle(.secondary).monospacedDigit()
+                    Button("Move to Trash…") { confirmVersions = true }
+                        .buttonStyle(.borderedProminent).disabled(dev.versionSelection.isEmpty || dev.working)
+                }
+            }
+        }.tidyCard()
+    }
+
+    private func actionsSection(_ dev: DevToolsModel) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s) {
+            Text("Tool cleanups").font(Tokens.Font.title)
+            ForEach(ToolAction.all) { action in
+                let p = dev.previews[action.id]
+                VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(action.title).font(.callout.weight(.semibold))
+                            Text(action.detail).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if p?.loading == true { ProgressView().controlSize(.small) }
+                        Button(p?.loaded == true ? "Preview Again" : "Preview") { dev.preview(action) }
+                        Button(dev.runningAction == action.id ? "Running…" : "Run…") { pendingAction = action }
+                            .buttonStyle(.borderedProminent)
+                            .disabled(p?.loaded != true || p?.available == false || dev.runningAction != nil)
+                    }
+                    if let note = p?.note { Label(note, systemImage: "info.circle").font(.caption).foregroundStyle(.orange) }
+                    if let bytes = p?.bytes { Text("Would free about \(ByteFormat.string(bytes))").font(.caption.weight(.semibold)) }
+                    if let text = p?.text, !text.isEmpty {
+                        Text(String(text.suffix(1200))).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                            .textSelection(.enabled).lineLimit(14)
+                    }
+                }
+                Divider()
+            }
+        }.tidyCard()
+    }
+
+    private func snapshotsSection(_ dev: DevToolsModel) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
+            Text("Time Machine local snapshots").font(Tokens.Font.title)
+            if dev.snapshots.isEmpty {
+                Text("None found. Nothing to remove.").foregroundStyle(.secondary)
+            } else {
+                Text("\(dev.snapshots.count) local snapshots hold space that macOS frees by itself when needed. Removing them needs an administrator, so Tidy does not do it yet. In Terminal: sudo tmutil deletelocalsnapshots <date>")
+                    .font(.callout).foregroundStyle(.secondary)
+                ForEach(dev.snapshots, id: \.self) { Text($0).font(.caption.monospaced()).textSelection(.enabled) }
+            }
+        }.tidyCard()
+    }
+
+    private func straysSection(_ dev: DevToolsModel, _ b: DevToolsModel) -> some View {
+        @Bindable var b = b
+        return VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            Text("Stray files").font(Tokens.Font.title)
+            if dev.strays.isEmpty {
+                Text("Nothing out of place.").foregroundStyle(.secondary)
+            } else {
+                Table(dev.strays, selection: $b.straySelection) {
+                    TableColumn("Item") { (s: StrayItem) in
+                        VStack(alignment: .leading) {
+                            Label(s.url.path, systemImage: s.isFolder ? "folder" : "doc").lineLimit(1).truncationMode(.middle)
+                            Text(s.canTrash ? s.reason : s.reason + " Tidy only shows it. Handle it in Finder.")
+                                .font(.caption).foregroundStyle(.secondary).lineLimit(2)
+                        }
+                    }
+                    TableColumn("Size") { Text(ByteFormat.string($0.bytes)).monospacedDigit() }.width(90)
+                }
+                .contextMenu(forSelectionType: URL.self) { urls in
+                    if let url = urls.first { Button("Show in Finder") { Finder.reveal(url) } }
+                }
+                .frame(height: min(360, CGFloat(dev.strays.count) * 52 + 40))
+                HStack {
+                    Spacer()
+                    Button("Move to Trash…") { confirmStrays = true }
+                        .buttonStyle(.borderedProminent).disabled(dev.selectedStrays.isEmpty || dev.working)
+                }
+            }
+        }.tidyCard()
+    }
+}

@@ -52,6 +52,23 @@ struct SettingsView: View {
                 }
             }
 
+            Section("Cleanup depth") {
+                Picker("A project counts as idle after", selection: Binding(get: { model.settings.projectIdleDays },
+                                                                           set: { model.settings.projectIdleDays = $0 })) {
+                    Text("Any time (list every project)").tag(0)
+                    Text("7 days").tag(7)
+                    Text("30 days").tag(30)
+                    Text("90 days").tag(90)
+                }
+                Picker("App Data lists folders over", selection: Binding(get: { model.settings.appDataMinimumMB },
+                                                                         set: { model.settings.appDataMinimumMB = $0 })) {
+                    Text("50 MB").tag(50)
+                    Text("100 MB").tag(100)
+                    Text("500 MB").tag(500)
+                    Text("1 GB").tag(1000)
+                }
+            }
+
             Section {
                 ForEach(model.settings.projectFolders, id: \.self) { path in
                     HStack {
@@ -160,6 +177,28 @@ struct SettingsView: View {
                         }
                     }
                 }
+            }
+
+            Section {
+                @Bindable var lic = model.license
+                Text(lic.summary)
+                if case .licensed = lic.state {
+                    Button("Remove License from This Mac") { lic.deactivate() }
+                } else {
+                    TextField("Paste license key", text: $lic.entry)
+                    Button("Activate") { lic.activate() }.disabled(lic.entry.isEmpty)
+                }
+                if let m = lic.message { Text(m).font(.caption).foregroundStyle(.secondary) }
+            } header: {
+                Text("License")
+            } footer: {
+                Text("Activation works offline and sends nothing anywhere.").font(.caption)
+            }
+
+            Section("About") {
+                LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "dev")
+                Text("Tidy lists what can go and removes only what you pick. It does not connect to the internet.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
 
             Section("Files") {

@@ -23,6 +23,12 @@ struct MenuBarView: View {
                         .foregroundStyle(Tokens.Palette.review)
                 }
             }
+            if let live = model.monitor.live {
+                if let m = live.memory {
+                    LabeledContent("Memory", value: "\(Int(Double(m.used) / Double(max(1, m.total)) * 100))% · \(m.pressureText)")
+                }
+                if let c = live.cpu { LabeledContent("CPU", value: "\(Int(c.busy * 100))%") }
+            }
             if model.isScanning {
                 HStack { ProgressView().controlSize(.small); Text("Scanning…") }
             } else if let report = model.report {
@@ -35,6 +41,7 @@ struct MenuBarView: View {
             }
             .disabled(model.isScanning || model.phase == .cleaning)
             Button("Open Tidy") { open(.dashboard) }
+            Button("Performance & Monitor") { open(.performance) }
             Divider()
             Button("Quit Tidy") { NSApp.terminate(nil) }
         }
