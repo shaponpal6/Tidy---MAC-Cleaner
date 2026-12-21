@@ -61,17 +61,123 @@ struct CountUpBytes: View {
     }
 }
 
+/// A rounded colour tile with a white symbol: the app's icon language.
+struct IconTile: View {
+    let symbol: String
+    let color: Color
+    var size: CGFloat = 40
+
+    var body: some View {
+        Image(systemName: symbol)
+            .font(.system(size: size * 0.46, weight: .semibold))
+            .foregroundStyle(.white)
+            .frame(width: size, height: size)
+            .background(
+                LinearGradient(colors: [color.opacity(0.95), color.mix(with: .black, by: 0.18)], startPoint: .topLeading, endPoint: .bottomTrailing),
+                in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: size * 0.27, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 0.5))
+            .shadow(color: color.opacity(0.28), radius: 4, y: 2)
+            .accessibilityHidden(true)
+    }
+}
+
+extension CategoryID {
+    var color: Color {
+        switch self {
+        case .general: Color(red: 0.40, green: 0.47, blue: 0.60)
+        case .appCaches: Color(red: 0.38, green: 0.36, blue: 0.90)
+        case .browsersChat: Color(red: 0.10, green: 0.62, blue: 0.78)
+        case .xcodeIOS: Color(red: 0.16, green: 0.50, blue: 0.96)
+        case .iosDevices: Color(red: 0.92, green: 0.30, blue: 0.52)
+        case .androidJS: Color(red: 0.20, green: 0.68, blue: 0.36)
+        case .devTools: Color(red: 0.96, green: 0.55, blue: 0.12)
+        case .projects: Color(red: 0.60, green: 0.38, blue: 0.84)
+        case .videoEditing: Color(red: 0.88, green: 0.24, blue: 0.22)
+        case .photoAudio: Color(red: 0.12, green: 0.72, blue: 0.62)
+        case .mail: Color(red: 0.26, green: 0.60, blue: 0.95)
+        case .leftovers: Color(red: 0.55, green: 0.52, blue: 0.50)
+        }
+    }
+}
+
+extension SidebarSection {
+    var color: Color {
+        switch self {
+        case .dashboard: Color(red: 0.16, green: 0.50, blue: 0.96)
+        case .smartScan: Color(red: 0.38, green: 0.36, blue: 0.90)
+        case .performance: Color(red: 0.96, green: 0.55, blue: 0.12)
+        case .monitor: Color(red: 0.12, green: 0.72, blue: 0.62)
+        case .largeFiles: Color(red: 0.88, green: 0.24, blue: 0.22)
+        case .diskMap: Color(red: 0.10, green: 0.62, blue: 0.78)
+        case .appData: Color(red: 0.60, green: 0.38, blue: 0.84)
+        case .downloads: Color(red: 0.26, green: 0.60, blue: 0.95)
+        case .devTools: Color(red: 0.55, green: 0.52, blue: 0.50)
+        case .admin: Color(red: 0.40, green: 0.47, blue: 0.60)
+        case .storageAudit: Color(red: 0.20, green: 0.68, blue: 0.36)
+        case .duplicates: Color(red: 0.92, green: 0.30, blue: 0.52)
+        case .apps: Color(red: 0.96, green: 0.45, blue: 0.20)
+        case .guide: Color(red: 0.10, green: 0.62, blue: 0.78)
+        case .history: Color(red: 0.55, green: 0.52, blue: 0.50)
+        case .settings: Color(red: 0.40, green: 0.47, blue: 0.60)
+        }
+    }
+}
+
+/// The size shown on the right of a row.
+struct SizePill: View {
+    let bytes: Int64
+    var body: some View {
+        Text(ByteFormat.string(bytes))
+            .font(.callout.weight(.semibold)).monospacedDigit()
+            .padding(.horizontal, 10).padding(.vertical, 4)
+            .background(Color.primary.opacity(0.06), in: Capsule())
+    }
+}
+
+/// A big friendly button-tile for the home screen.
+struct QuickTile: View {
+    let title: String
+    let subtitle: String
+    let symbol: String
+    let color: Color
+    let action: () -> Void
+    @State private var hovering = false
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: Tokens.Space.s) {
+                IconTile(symbol: symbol, color: color, size: 44)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title).font(.headline)
+                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 0)
+            }
+            .padding(Tokens.Space.s)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Tokens.Palette.cardBackground, in: RoundedRectangle(cornerRadius: Tokens.radius, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: Tokens.radius, style: .continuous)
+                .strokeBorder(hovering ? color.opacity(0.55) : Tokens.Palette.separator.opacity(0.5), lineWidth: hovering ? 1.5 : 0.5))
+            .shadow(color: hovering ? color.opacity(0.18) : Tokens.Shadow.color, radius: hovering ? 10 : Tokens.Shadow.radius, y: 2)
+            .scaleEffect(hovering ? 1.015 : 1)
+            .animation(.easeOut(duration: 0.15), value: hovering)
+        }
+        .buttonStyle(.plain)
+        .onHover { hovering = $0 }
+    }
+}
+
 /// Green / amber / red always paired with an icon and a word.
 struct TierBadge: View {
     let tier: Tier
     var body: some View {
-        Label(tier.displayName, systemImage: tier.symbol)
+        Label(tier.plainName, systemImage: tier.symbol)
             .font(.caption.weight(.semibold))
             .foregroundStyle(tier.color)
             .padding(.horizontal, Tokens.Space.xs)
             .padding(.vertical, 2)
             .background(tier.color.opacity(0.12), in: Capsule())
-            .accessibilityLabel("\(tier.displayName) tier")
+            .accessibilityLabel(tier.plainName)
     }
 }
 
@@ -113,7 +219,7 @@ struct ExplanationView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
             Label(explanation.what, systemImage: "info.circle")
-            Label(explanation.ifDeleted, systemImage: "trash")
+            Label("If you remove it: " + explanation.ifDeleted, systemImage: "trash")
             Label(explanation.recreation.displayText, systemImage: "arrow.triangle.2.circlepath")
         }
         .font(.callout)
@@ -147,16 +253,36 @@ struct FreedSummary: View {
     }
 }
 
+/// A centred, friendly screen for "nothing here yet": big icon, plain words
+/// and one clear button. The button lives inside, so it is never pushed away.
 struct EmptyStateView: View {
     let symbol: String
     let title: String
+    var color: Color = Tokens.Palette.accent
     let message: String
+    var actionTitle: String?
+    var actionSymbol: String = "magnifyingglass"
+    var action: (() -> Void)?
+
     var body: some View {
-        ContentUnavailableView {
-            Label(title, systemImage: symbol)
-        } description: {
-            Text(message)
+        VStack(spacing: Tokens.Space.m) {
+            IconTile(symbol: symbol, color: color, size: 84)
+            VStack(spacing: Tokens.Space.xs) {
+                Text(title).font(.system(size: 26, weight: .bold, design: .rounded))
+                Text(message).font(.title3).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center).frame(maxWidth: 480)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            if let actionTitle, let action {
+                Button(action: action) {
+                    Label(actionTitle, systemImage: actionSymbol).font(.headline).padding(.horizontal, Tokens.Space.xs)
+                }
+                .buttonStyle(.borderedProminent).tint(color).controlSize(.extraLarge)
+                .padding(.top, Tokens.Space.xs)
+            }
         }
+        .padding(Tokens.Space.l)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
 
@@ -225,5 +351,16 @@ extension Date {
         let formatter = RelativeDateTimeFormatter()
         formatter.unitsStyle = .full
         return formatter.localizedString(for: self, relativeTo: Date())
+    }
+}
+
+extension Color {
+    func mix(with other: Color, by amount: Double) -> Color {
+        let a = NSColor(self).usingColorSpace(.sRGB) ?? .gray
+        let b = NSColor(other).usingColorSpace(.sRGB) ?? .black
+        let t = CGFloat(amount)
+        return Color(red: a.redComponent * (1 - t) + b.redComponent * t,
+                     green: a.greenComponent * (1 - t) + b.greenComponent * t,
+                     blue: a.blueComponent * (1 - t) + b.blueComponent * t)
     }
 }

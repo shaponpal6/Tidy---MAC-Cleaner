@@ -21,21 +21,21 @@ struct AppDataView: View {
                     Button("Cancel") { data.cancel() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !data.scanned {
-                EmptyStateView(symbol: "externaldrive.badge.person.crop", title: "Find big app data",
-                               message: "Lists folders over \(model.settings.appDataMinimumMB) MB that apps keep in ~/Library. Apple's own data is never listed. Deleting an app's data can reset that app, and everything goes to the Trash first.")
-                Button("Scan App Data") { data.scan(settings: model.settings) }
-                    .buttonStyle(.borderedProminent).padding(.bottom, Tokens.Space.l)
+                EmptyStateView(symbol: "externaldrive.badge.person.crop", title: "Find what apps are storing",
+                               color: SidebarSection.appData.color,
+                               message: "Shows apps that keep more than \(model.settings.appDataMinimumMB) MB of data on your Mac, even apps you deleted long ago. Everything goes to the Trash first, so you can undo it.",
+                               actionTitle: "Look for Hidden App Data") { data.scan(settings: model.settings) }
             } else {
                 HStack {
-                    Text("\(data.entries.count) folders · \(ByteFormat.string(data.totalBytes))").foregroundStyle(.secondary)
+                    Text("\(data.entries.count) apps' data · \(ByteFormat.string(data.totalBytes))").foregroundStyle(.secondary)
                     Spacer()
                     TextField("Search", text: $bindable.search).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
                 }.padding(Tokens.Space.s)
                 Table(data.visible, selection: $bindable.selection) {
-                    TableColumn("Folder") { (e: AppDataEntry) in
+                    TableColumn("What") { (e: AppDataEntry) in
                         VStack(alignment: .leading) {
-                            Text(e.ownerName.map { "\($0) · \(e.name)" } ?? e.name).lineLimit(1)
-                            Text("~/Library/\(e.location) · \(e.advice)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                            Text(e.ownerName ?? PlainLanguage.appName(e.name)).font(.body.weight(.medium)).lineLimit(1)
+                            Text("\(PlainLanguage.location(e.location)) · \(e.advice)").font(.caption).foregroundStyle(.secondary).lineLimit(1)
                         }
                     }
                     TableColumn("Size") { Text(ByteFormat.string($0.bytes)).monospacedDigit() }.width(90)

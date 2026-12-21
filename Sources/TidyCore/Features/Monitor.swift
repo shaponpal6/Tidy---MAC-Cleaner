@@ -70,20 +70,23 @@ public actor GrowthTracker {
             progress?(i + 1, folders.count)
         }
         let snap = GrowthSnapshot(date: now, folders: sizes)
-        // One snapshot per day: replace today's.
-        let day = Calendar.current.startOfDay(for: now)
-        snapshots.removeAll { Calendar.current.startOfDay(for: $0.date) == day }
+        // Measurements taken within a few minutes replace each other; later
+        // ones are kept, so a comparison works on the very same day.
+        snapshots.removeAll { abs($0.date.timeIntervalSince(now)) < 600 }
         snapshots.append(snap)
         snapshots.sort { $0.date < $1.date }
-        if snapshots.count > 30 { snapshots.removeFirst(snapshots.count - 30) }
+        if snapshots.count > 60 { snapshots.removeFirst(snapshots.count - 60) }
         save()
         return snap
     }
 
     /// Biggest growers between the oldest snapshot at least `minDays` old
     /// (or the oldest one) and the latest. Pure given the snapshots.
-    public static func changes(in snapshots: [GrowthSnapshot], minimumBytes: Int64 = 100 * 1024 * 1024) -> (from: Date, to: Date, items: [GrowthChange])? {
-        guard snapshots.count >= 2, let latest = snapshots.last, let first = snapshots.first, first.date < latest.date else { return nil }
+    public static func changes(in snapshots: [GrowthSnapshot], minimumBytes: Int64 = 100 * 1024 * 1024,
+                               sinceLast: Bool = false) -> (from: Date, to: Date, items: [GrowthChange])? {
+        guard snapshots.count >= 2, let latest = snapshots.last else { return nil }
+        let first = sinceLast ? snapshots[snapshots.count - 2] : snapshots[0]
+        guard first.date < latest.date else { return nil }
         let old = Dictionary(first.folders.map { ($0.path, $0.bytes) }, uniquingKeysWith: { a, _ in a })
         var items: [GrowthChange] = []
         for f in latest.folders {

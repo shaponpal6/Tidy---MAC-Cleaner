@@ -17,10 +17,11 @@ struct DevToolsView: View {
             VStack(alignment: .leading, spacing: Tokens.Space.m) {
                 DryRunBanner()
                 if !dev.scanned && !dev.scanning {
-                    EmptyStateView(symbol: "wrench.and.screwdriver", title: "Developer tools and extras",
-                                   message: "Finds older Android SDK and Gradle versions and stray files, and lets you preview Homebrew and Docker cleanups. Everything is previewed first and asks before it runs.")
-                    Button("Scan") { dev.scan() }.buttonStyle(.borderedProminent)
-                        .frame(maxWidth: .infinity)
+                    EmptyStateView(symbol: "wrench.and.screwdriver", title: "Developer extras",
+                                   color: SidebarSection.devTools.color,
+                                   message: "For people who make apps and websites: finds old Android building tools and files in unusual places, and frees space from Homebrew and Docker. Everything is previewed first and asks before it runs.",
+                                   actionTitle: "Scan My Developer Tools") { dev.scan() }
+                        .frame(minHeight: 420)
                 } else if dev.scanning {
                     ProgressView("Looking…").frame(maxWidth: .infinity, minHeight: 200)
                 } else {
@@ -64,9 +65,9 @@ struct DevToolsView: View {
     private func versionsSection(_ dev: DevToolsModel, _ b: DevToolsModel) -> some View {
         @Bindable var b = b
         return VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("Android SDK and Gradle versions").font(Tokens.Font.title)
+            Text("Old Android building tools").font(Tokens.Font.title)
             if dev.versions.isEmpty {
-                Text("No Android SDK or Gradle versions found.").foregroundStyle(.secondary)
+                Text("No Android building tools found.").foregroundStyle(.secondary)
             } else {
                 Table(dev.versions, selection: $b.versionSelection) {
                     TableColumn("Component") { (v: DevVersion) in
@@ -90,7 +91,7 @@ struct DevToolsView: View {
 
     private func actionsSection(_ dev: DevToolsModel) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s) {
-            Text("Tool cleanups").font(Tokens.Font.title)
+            Text("Free space with your installed tools").font(Tokens.Font.title)
             ForEach(ToolAction.all) { action in
                 let p = dev.previews[action.id]
                 VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
@@ -109,8 +110,10 @@ struct DevToolsView: View {
                     if let note = p?.note { Label(note, systemImage: "info.circle").font(.caption).foregroundStyle(.orange) }
                     if let bytes = p?.bytes { Text("Would free about \(ByteFormat.string(bytes))").font(.caption.weight(.semibold)) }
                     if let text = p?.text, !text.isEmpty {
-                        Text(String(text.suffix(1200))).font(.caption2.monospaced()).foregroundStyle(.secondary)
-                            .textSelection(.enabled).lineLimit(14)
+                        DisclosureGroup("Show technical details") {
+                            Text(String(text.suffix(1200))).font(.caption2.monospaced()).foregroundStyle(.secondary)
+                                .textSelection(.enabled).lineLimit(14)
+                        }.font(.caption)
                     }
                 }
                 Divider()
@@ -120,7 +123,7 @@ struct DevToolsView: View {
 
     private func snapshotsSection(_ dev: DevToolsModel) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
-            Text("Time Machine local snapshots").font(Tokens.Font.title)
+            Text("Time Machine backup points").font(Tokens.Font.title)
             if dev.snapshots.isEmpty {
                 Text("None found. Nothing to remove.").foregroundStyle(.secondary)
             } else {
@@ -134,7 +137,7 @@ struct DevToolsView: View {
     private func straysSection(_ dev: DevToolsModel, _ b: DevToolsModel) -> some View {
         @Bindable var b = b
         return VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("Stray files").font(Tokens.Font.title)
+            Text("Files in unusual places").font(Tokens.Font.title)
             if dev.strays.isEmpty {
                 Text("Nothing out of place.").foregroundStyle(.secondary)
             } else {

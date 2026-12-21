@@ -13,10 +13,8 @@ struct DashboardView: View {
             VStack(alignment: .leading, spacing: Tokens.Space.m) {
                 DryRunBanner()
                 if !model.hasFullDiskAccess { accessCard }
-                HStack(alignment: .top, spacing: Tokens.Space.m) {
-                    diskCard
-                    freeableCard
-                }
+                hero
+                quickActions
                 usageCard
                 historyCard
             }
@@ -29,32 +27,64 @@ struct DashboardView: View {
         }
     }
 
-    private var diskCard: some View {
-        HStack(spacing: Tokens.Space.m) {
+    private var headline: String {
+        let f = model.disk?.usedFraction ?? 0
+        if f > 0.9 { return "Your Mac is almost full" }
+        if f > 0.8 { return "Your Mac is getting full" }
+        return "Your Mac has plenty of room"
+    }
+
+    private var subline: String {
+        let f = model.disk?.usedFraction ?? 0
+        if let report = model.report, report.safelyFreeable > 0 {
+            return "Tidy found \(ByteFormat.string(report.safelyFreeable)) you can safely remove."
+        }
+        return f > 0.8 ? "A quick scan shows what you can safely remove." : "Run a scan any time to keep it that way."
+    }
+
+    private var hero: some View {
+        HStack(spacing: Tokens.Space.l) {
             ZStack {
-                DiskRing(fraction: ringFraction, tint: ringTint)
+                DiskRing(fraction: ringFraction, lineWidth: 16, tint: ringTint)
                 VStack(spacing: 0) {
                     Text("\(Int((ringFraction * 100).rounded()))%")
-                        .font(Tokens.Font.number)
+                        .font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
                         .contentTransition(.numericText(value: ringFraction))
-                    Text("used").font(.caption).foregroundStyle(.secondary)
+                    Text("full").font(.callout).foregroundStyle(.secondary)
                 }
             }
-            .frame(width: 150, height: 150)
+            .frame(width: 160, height: 160)
             VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                Text("Free space").font(.headline)
-                CountUpBytes(target: model.disk?.available ?? 0)
+                Text(headline).font(.system(size: 28, weight: .bold, design: .rounded))
+                Text(subline).font(.title3).foregroundStyle(.secondary)
                 if let disk = model.disk {
-                    Text("of \(ByteFormat.string(disk.total))").foregroundStyle(.secondary).monospacedDigit()
+                    HStack(spacing: 6) {
+                        Text(ByteFormat.string(disk.available)).font(.title3.weight(.semibold)).monospacedDigit()
+                        Text("free of \(ByteFormat.string(disk.total))").foregroundStyle(.secondary).monospacedDigit()
+                    }
                     if disk.available < model.settings.lowSpaceThresholdBytes {
-                        Label("Low on space", systemImage: "exclamationmark.triangle.fill")
-                            .foregroundStyle(Tokens.Palette.review)
+                        Label("Running low on space", systemImage: "exclamationmark.triangle.fill")
+                            .foregroundStyle(Tokens.Palette.review).font(.callout.weight(.medium))
                     }
                 }
+                Button {
+                    model.selection = .smartScan
+                    if !model.isScanning { model.startScan() }
+                } label: {
+                    Label(model.report == nil ? "Find Junk to Remove" : "Scan Again", systemImage: "sparkles")
+                        .font(.headline).padding(.horizontal, Tokens.Space.xs)
+                }
+                .buttonStyle(.borderedProminent).controlSize(.extraLarge)
+                .disabled(model.isScanning)
+                .padding(.top, Tokens.Space.xxs)
             }
             Spacer(minLength: 0)
         }
-        .tidyCard()
+        .padding(Tokens.Space.l)
+        .background(
+            LinearGradient(colors: [ringTint.opacity(0.16), ringTint.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing),
+            in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(ringTint.opacity(0.18), lineWidth: 1))
         .accessibilityElement(children: .combine)
     }
 
@@ -62,34 +92,30 @@ struct DashboardView: View {
         ringFraction > 0.9 ? Tokens.Palette.danger : (ringFraction > 0.8 ? Tokens.Palette.review : Tokens.Palette.accent)
     }
 
-    private var freeableCard: some View {
+    private var quickActions: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("Safe to clean").font(.headline)
-            if let report = model.report {
-                CountUpBytes(target: report.safelyFreeable, font: Tokens.Font.number)
-                Text("from the last scan, \(report.finishedAt.relative)").font(.caption).foregroundStyle(.secondary)
-            } else {
-                Text("Run a scan to see what can go.").foregroundStyle(.secondary)
+            Text("What would you like to do?").font(.title3.weight(.semibold))
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: Tokens.Space.s)], spacing: Tokens.Space.s) {
+                tile(.smartScan, "Clean junk files", "Temporary files, old logs and leftovers")
+                tile(.largeFiles, "Find big files", "See what is taking the most room")
+                tile(.apps, "Remove apps", "Uninstall apps completely, with their leftovers")
+                tile(.duplicates, "Find duplicates", "Copies of the same file")
+                tile(.downloads, "Tidy Downloads", "Old installers and files you forgot")
+                tile(.performance, "Speed up my Mac", "See what slows it down")
             }
-            Spacer(minLength: Tokens.Space.xs)
-            Button {
-                model.selection = .smartScan
-                if !model.isScanning { model.startScan() }
-            } label: {
-                Label("Smart Scan", systemImage: "sparkles").frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent)
-            .controlSize(.large)
-            .disabled(model.isScanning)
         }
-        .frame(width: 240)
-        .tidyCard()
+    }
+
+    private func tile(_ section: SidebarSection, _ title: String, _ subtitle: String) -> some View {
+        QuickTile(title: title, subtitle: subtitle, symbol: section.symbol, color: section.color) {
+            model.selection = section
+        }
     }
 
     private var usageCard: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s) {
             HStack {
-                Text("What's using space").font(.headline)
+                Text("What is using your space").font(.headline)
                 Spacer()
                 if model.usageLoading { ProgressView().controlSize(.small) }
                 Button("Refresh") { model.usage = []; Task { await model.loadUsage() } }.disabled(model.usageLoading)

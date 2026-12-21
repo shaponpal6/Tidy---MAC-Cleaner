@@ -39,47 +39,99 @@ struct PerformanceView: View {
         } message: { Text(perf.message ?? "") }
     }
 
+    // MARK: Gauges
+
     private func gauges(_ perf: PerformanceModel) -> some View {
         HStack(alignment: .top, spacing: Tokens.Space.m) {
-            VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
-                Text("Memory").font(Tokens.Font.title)
+            gaugeCard(title: "Memory", symbol: "memorychip", color: .purple,
+                      fraction: perf.snapshot?.memory.map { Double($0.used) / Double(max(1, $0.total)) },
+                      tint: (perf.snapshot?.memory?.pressureLevel ?? 1) >= 4 ? .red : (perf.snapshot?.memory?.pressureLevel ?? 1) == 2 ? .orange : .purple) {
                 if let m = perf.snapshot?.memory {
-                    ProgressView(value: Double(m.used), total: Double(max(1, m.total)))
-                        .tint(m.pressureLevel >= 4 ? .red : m.pressureLevel == 2 ? .orange : Tokens.Palette.accent)
-                    Text("\(ByteFormat.string(Int64(m.used))) of \(ByteFormat.string(Int64(m.total))) in use").monospacedDigit()
-                    Text("Pressure: \(m.pressureText) · Compressed \(ByteFormat.string(Int64(m.compressed))) · Swap \(ByteFormat.string(Int64(m.swapUsed)))")
-                        .font(.caption).foregroundStyle(.secondary)
-                    Text(m.pressureLevel == 1 ? "Memory is fine. A high “used” number is normal: macOS keeps spare memory as cache."
-                         : "Memory is under pressure. Quitting the biggest apps below helps most.")
-                        .font(.caption).foregroundStyle(.secondary)
+                    Text("\(ByteFormat.string(Int64(m.used))) of \(ByteFormat.string(Int64(m.total))) in use").font(.headline).monospacedDigit()
+                    Text(m.pressureLevel == 1 ? "Memory is healthy. A high number is normal: macOS keeps spare memory as a speed-up."
+                         : "Memory is under pressure. Closing the biggest apps below helps most.")
+                        .font(.callout).foregroundStyle(.secondary)
+                    Text("Compressed \(ByteFormat.string(Int64(m.compressed))) · Swap \(ByteFormat.string(Int64(m.swapUsed)))")
+                        .font(.caption).foregroundStyle(.tertiary)
                 } else { ProgressView() }
-            }.tidyCard()
-            VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
-                Text("CPU").font(Tokens.Font.title)
-                if let c = perf.snapshot?.cpu {
-                    ProgressView(value: c.busy).tint(c.busy > 0.85 ? .orange : Tokens.Palette.accent)
-                    Text("\(Int(c.busy * 100))% busy").monospacedDigit()
+            }
+            gaugeCard(title: "Processor", symbol: "cpu", color: .blue,
+                      fraction: perf.snapshot?.cpu?.busy, tint: (perf.snapshot?.cpu?.busy ?? 0) > 0.85 ? .orange : .blue) {
+                if let s = perf.snapshot, let cpu = s.cpu {
+                    Text("\(Int(cpu.busy * 100))% busy").font(.headline).monospacedDigit()
+                    Text("Heat: \(s.thermal) · Running for \(Int(s.uptime / 86_400)) d \(Int(s.uptime.truncatingRemainder(dividingBy: 86_400) / 3600)) h")
+                        .font(.callout).foregroundStyle(.secondary)
+                    if s.uptime > 14 * 86_400 {
+                        Label("Not restarted for over 2 weeks. A restart clears stuck background work.", systemImage: "arrow.clockwise.circle")
+                            .font(.caption).foregroundStyle(.orange)
+                    }
                 } else { ProgressView() }
-                if let s = perf.snapshot {
-                    Text("Load \(String(format: "%.2f", s.loadAverage)) · Heat: \(s.thermal) · Up \(Int(s.uptime / 86_400)) d \(Int(s.uptime.truncatingRemainder(dividingBy: 86_400) / 3600)) h")
-                        .font(.caption).foregroundStyle(.secondary)
-                    if s.uptime > 14 * 86_400 { Text("This Mac has not restarted for over 2 weeks. A restart clears stuck background work.").font(.caption).foregroundStyle(.orange) }
-                }
-                Text("Disk health (SMART): \(perf.smart.isEmpty ? "…" : perf.smart)").font(.caption).foregroundStyle(.secondary)
-            }.tidyCard()
+                Label("Disk health: \(perf.smart.isEmpty ? "checking…" : perf.smart)", systemImage: "internaldrive")
+                    .font(.caption).foregroundStyle(.tertiary)
+            }
         }
+    }
+
+    private func gaugeCard<Content: View>(title: String, symbol: String, color: Color, fraction: Double?, tint: Color,
+                                          @ViewBuilder content: () -> Content) -> some View {
+        HStack(alignment: .center, spacing: Tokens.Space.m) {
+            ZStack {
+                DiskRing(fraction: fraction ?? 0, lineWidth: 10, tint: tint)
+                VStack(spacing: 0) {
+                    Image(systemName: symbol).font(.title3).foregroundStyle(color)
+                    Text(fraction.map { "\(Int($0 * 100))%" } ?? "…").font(.title3.weight(.bold).monospacedDigit())
+                }
+            }
+            .frame(width: 104, height: 104)
+            VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
+                Text(title).font(Tokens.Font.title)
+                content()
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .tidyCard()
+    }
+
+    private func sectionHeader(_ symbol: String, _ color: Color, _ title: String, _ subtitle: String? = nil) -> some View {
+        HStack(spacing: Tokens.Space.s) {
+            IconTile(symbol: symbol, color: color, size: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(title).font(Tokens.Font.title)
+                if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+            }
+        }
+    }
+
+    /// A real button with its own background, so it is always visible.
+    private func pillButton(_ title: String, tint: Color = .red, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Text(title).font(.callout.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 5)
+                .foregroundStyle(tint)
+                .background(Capsule().fill(tint.opacity(0.14)))
+                .overlay(Capsule().strokeBorder(tint.opacity(0.35)))
+        }
+        .buttonStyle(.plain)
     }
 
     private func processCard(_ title: String, _ list: [ProcessUsage], perf: PerformanceModel, byMemory: Bool) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text(title).font(Tokens.Font.title)
+            sectionHeader(byMemory ? "memorychip" : "cpu", byMemory ? .purple : .blue, title,
+                          byMemory ? "Close an app you are not using to free memory" : "Apps keeping the processor busy")
             ForEach(list) { p in
-                HStack {
+                HStack(spacing: Tokens.Space.s) {
                     Text(p.name).lineLimit(1)
                     Spacer()
-                    Text(byMemory ? ByteFormat.string(Int64(p.memory)) : String(format: "%.0f%%", p.cpu)).monospacedDigit().foregroundStyle(.secondary)
-                    if p.appPath != nil { Button("Quit…") { quitCandidate = p }.buttonStyle(.borderless) }
+                    Text(byMemory ? ByteFormat.string(Int64(p.memory)) : String(format: "%.0f%%", p.cpu))
+                        .monospacedDigit().foregroundStyle(.secondary)
+                    if p.appPath != nil {
+                        pillButton("Quit") { quitCandidate = p }
+                    } else {
+                        Text("System").font(.caption).foregroundStyle(.tertiary).frame(width: 54)
+                    }
                 }
+                .padding(.vertical, 2)
+                Divider().opacity(0.5)
             }
             if list.isEmpty { ProgressView() }
         }
@@ -89,9 +141,8 @@ struct PerformanceView: View {
 
     private func startupCard(_ perf: PerformanceModel) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("Startup items").font(Tokens.Font.title)
-            Text("Programs that start by themselves. You can switch off your own launch agents here (nothing is deleted, switch it back on any time). Other login items are in System Settings.")
-                .font(.caption).foregroundStyle(.secondary)
+            sectionHeader("power", .green, "Apps that start with your Mac",
+                          "Switch off the ones you do not need. Nothing is deleted. Switch it back on any time.")
             ForEach(perf.startup) { item in
                 HStack {
                     VStack(alignment: .leading) {
@@ -106,9 +157,11 @@ struct PerformanceView: View {
                         Text("View only").font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                Divider().opacity(0.5)
             }
-            if perf.startup.isEmpty { Text("None found.").foregroundStyle(.secondary) }
-            Button("Open Login Items Settings") { NSWorkspace.shared.open(AppInventory.loginItemsSettingsURL) }
+            if perf.startup.isEmpty { Text("Nothing found.").foregroundStyle(.secondary) }
+            Button("Open Login Items Settings", systemImage: "gearshape") { NSWorkspace.shared.open(AppInventory.loginItemsSettingsURL) }
+                .buttonStyle(.bordered)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tidyCard()
@@ -116,9 +169,8 @@ struct PerformanceView: View {
 
     private func maintenanceCard(_ perf: PerformanceModel) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("Fix a specific problem").font(Tokens.Font.title)
-            Text("Run these only when you have the problem described. They do not make a healthy Mac faster.")
-                .font(.caption).foregroundStyle(.secondary)
+            sectionHeader("wrench.adjustable", .orange, "Fix a specific problem",
+                          "Use these only when you have the problem described. They do not speed up a healthy Mac.")
             ForEach(MaintenanceAction.all) { a in
                 HStack {
                     VStack(alignment: .leading) {
@@ -127,8 +179,10 @@ struct PerformanceView: View {
                     }
                     Spacer()
                     if a.needsAdmin { Image(systemName: "lock.shield").foregroundStyle(.secondary).help("Needs your password") }
-                    Button(perf.busy == a.id ? "Running…" : "Run…") { maintenance = a }.disabled(perf.busy != nil)
+                    Button(perf.busy == a.id ? "Running…" : "Run…") { maintenance = a }
+                        .buttonStyle(.bordered).disabled(perf.busy != nil)
                 }
+                Divider().opacity(0.5)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)

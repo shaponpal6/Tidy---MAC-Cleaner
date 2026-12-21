@@ -29,8 +29,11 @@ struct SmartScanView: View {
                 if model.isScanning {
                     Button("Cancel", systemImage: "xmark") { model.cancelScan() }
                 } else {
-                    Button("Scan Again", systemImage: "arrow.clockwise") { model.startScan() }
-                        .disabled(model.phase == .cleaning)
+                    Menu("Scan Again", systemImage: "arrow.clockwise") {
+                        Button("Regular Scan") { model.startScan(.regular) }
+                        Button("Advanced Scan") { model.startScan(.advanced) }
+                    }
+                    .disabled(model.phase == .cleaning)
                 }
             }
         }
@@ -45,6 +48,10 @@ struct SmartScanView: View {
         }
     }
 
+    private func plainRuleName(_ title: String) -> String {
+        RuleCatalog.all.first { $0.title == title }.flatMap { PlainLanguage.entry(forRule: $0.id)?.title } ?? PlainLanguage.tidySuffix(title)
+    }
+
     private var quitTitle: String {
         guard let request = model.quitRequest else { return "Quit app?" }
         return "Quit \(request.names.joined(separator: ", "))?"
@@ -54,15 +61,51 @@ struct SmartScanView: View {
 
     private var idle: some View {
         VStack(spacing: Tokens.Space.m) {
-            Image(systemName: "sparkles").font(.system(size: 56)).foregroundStyle(Tokens.Palette.accent)
-            Text("Find what's safe to remove").font(Tokens.Font.title)
-            Text("Tidy looks at caches, logs, app leftovers, developer files and old backups. It only lists them. Nothing is removed until you choose and confirm.")
-                .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 420)
-            Button("Start Smart Scan") { model.startScan() }
-                .buttonStyle(.borderedProminent).controlSize(.large)
-                .keyboardShortcut(.defaultAction)
+            IconTile(symbol: "sparkles", color: SidebarSection.smartScan.color, size: 72)
+            Text("Choose how deep to look").font(.system(size: 28, weight: .bold, design: .rounded))
+            Text("Tidy only lists things. Nothing is removed until you choose it and say yes.")
+                .font(.title3).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 480)
+            HStack(alignment: .top, spacing: Tokens.Space.m) {
+                modeCard(.regular, symbol: "bolt.fill", color: .blue,
+                         subtitle: "Quick and safe",
+                         points: ["Temporary files, logs and caches", "Safe items come ticked for you", "Takes under a minute"],
+                         button: "Start Regular Scan")
+                modeCard(.advanced, symbol: "sparkle.magnifyingglass", color: .purple,
+                         subtitle: "Deep search",
+                         points: ["Finds every kind of app-made file", "Old build output and app leftovers", "Nothing ticked: you pick one by one"],
+                         button: "Start Advanced Scan")
+            }
+            .padding(.top, Tokens.Space.xs)
         }
         .padding(Tokens.Space.l)
+    }
+
+    private func modeCard(_ mode: ScanMode, symbol: String, color: Color, subtitle: String,
+                          points: [String], button: String) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.s) {
+            HStack(spacing: Tokens.Space.s) {
+                IconTile(symbol: symbol, color: color, size: 40)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text(mode.displayName).font(.title3.weight(.semibold))
+                    Text(subtitle).font(.callout).foregroundStyle(.secondary)
+                }
+            }
+            VStack(alignment: .leading, spacing: 6) {
+                ForEach(points, id: \.self) { p in
+                    Label(p, systemImage: "checkmark.circle.fill").font(.callout)
+                        .labelStyle(CheckLabelStyle(color: color))
+                }
+            }
+            Spacer(minLength: 0)
+            Button { model.startScan(mode) } label: {
+                Text(button).font(.headline).frame(maxWidth: .infinity)
+            }
+            .buttonStyle(.borderedProminent).tint(color).controlSize(.large)
+        }
+        .padding(Tokens.Space.m)
+        .frame(width: 300, height: 230, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(color.opacity(0.07)))
+        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(color.opacity(0.25)))
     }
 
     // MARK: Scanning
@@ -75,9 +118,9 @@ struct SmartScanView: View {
             }
             .frame(width: 160, height: 160)
             .padding(.top, Tokens.Space.l)
-            Text(model.currentRule.isEmpty ? "Starting…" : model.currentRule).font(.headline)
+            Text(model.currentRule.isEmpty ? "Getting ready…" : "Looking at: " + plainRuleName(model.currentRule)).font(.headline)
             Text(model.currentPath)
-                .font(.caption.monospaced()).foregroundStyle(.secondary)
+                .font(.caption2.monospaced()).foregroundStyle(.tertiary)
                 .lineLimit(1).truncationMode(.middle).frame(maxWidth: 520)
                 .contentTransition(.opacity)
             categoryGrid(interactive: false)
@@ -109,7 +152,7 @@ struct SmartScanView: View {
         }
         .safeAreaInset(edge: .bottom) {
             SelectionBar(selectedBytes: model.selectedBytes, count: model.selectedItems.count) {
-                Button(model.settings.dryRun ? "Practice Clean…" : "Clean…") { confirming = true }
+                Button(model.settings.dryRun ? "Practice Run…" : "Remove…") { confirming = true }
                     .buttonStyle(.borderedProminent)
                     .disabled(model.selectedItems.isEmpty)
                     .keyboardShortcut(.return, modifiers: .command)
@@ -120,8 +163,11 @@ struct SmartScanView: View {
     private var summaryHeader: some View {
         let report = model.report
         return HStack(spacing: Tokens.Space.m) {
+            Text(model.scanMode.displayName).font(.caption.weight(.semibold))
+                .padding(.horizontal, 8).padding(.vertical, 3)
+                .background(Capsule().fill((model.scanMode == .advanced ? Color.purple : Color.blue).opacity(0.15)))
             stat("Safe", report?.total(tier: .safe) ?? 0, .safe)
-            stat("Review", report?.total(tier: .review) ?? 0, .review)
+            stat("Check first", report?.total(tier: .review) ?? 0, .review)
             Spacer()
             if let report {
                 Text("Scanned in \(String(format: "%.1f", report.finishedAt.timeIntervalSince(report.startedAt))) s")
@@ -143,9 +189,9 @@ struct SmartScanView: View {
     @ViewBuilder private var blockedApps: some View {
         if let report = model.report, report.blockedBytes > 0 {
             VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                Label("\(ByteFormat.string(report.blockedBytes)) is skipped because it is in use", systemImage: "pause.circle")
+                Label("\(ByteFormat.string(report.blockedBytes)) can be freed once these apps are closed", systemImage: "pause.circle")
                     .font(.headline)
-                Text("Tidy never removes files of an app that is open. Quit an app if you want its files included.")
+                Text("These apps are running right now, so their files cannot be picked yet. Close the app (or press Quit), and Tidy scans again so you can select them.")
                     .font(.caption).foregroundStyle(.secondary)
                 let owners = report.blockingOwners
                 ForEach(0..<min(5, owners.count), id: \.self) { index in
@@ -236,7 +282,7 @@ struct SmartScanView: View {
                     }
                     if !result.skipped.isEmpty {
                         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                            Text("Skipped \(result.skipped.count)").font(.headline)
+                            Text("\(result.skipped.count) left alone").font(.headline)
                             ForEach(result.skipped) { item in
                                 VStack(alignment: .leading) {
                                     Text(item.title)
@@ -271,18 +317,17 @@ private struct CategoryCard: View {
         let total = items.reduce(Int64(0)) { $0 + $1.allocatedSize }
         let selected = items.filter { model.selectedIDs.contains($0.id) }.reduce(Int64(0)) { $0 + $1.allocatedSize }
         HStack(spacing: Tokens.Space.s) {
-            Image(systemName: category.symbol)
-                .font(.title2).foregroundStyle(Tokens.Palette.accent)
-                .frame(width: 36)
+            IconTile(symbol: category.symbol, color: category.color, size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(category.displayName).font(.headline)
-                Text("\(items.count) item\(items.count == 1 ? "" : "s")").font(.caption).foregroundStyle(.secondary)
+                Text(items.isEmpty ? "Nothing found" : "\(items.count) thing\(items.count == 1 ? "" : "s") found")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
             VStack(alignment: .trailing, spacing: 2) {
                 RollingBytes(bytes: total)
                 if interactive {
-                    Text("\(ByteFormat.string(selected)) selected").font(.caption).foregroundStyle(.secondary).monospacedDigit()
+                    Text(selected > 0 ? "\(ByteFormat.string(selected)) ticked" : "none ticked").font(.caption).foregroundStyle(.secondary).monospacedDigit()
                 }
             }
             if interactive { Image(systemName: "chevron.right").foregroundStyle(.tertiary) }
@@ -310,7 +355,7 @@ private struct CategoryDetailView: View {
             HStack {
                 Button {
                     withAnimation(Tokens.Motion.spring(reduceMotion)) { model.openCategory = nil }
-                } label: { Label("All categories", systemImage: "chevron.left") }
+                } label: { Label("Back", systemImage: "chevron.left") }
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 TextField("Search", text: $model.scanSearch)
@@ -319,11 +364,11 @@ private struct CategoryDetailView: View {
                     ForEach(ScanSort.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
                 .fixedSize()
-                Menu("Select") {
-                    Button("All Safe") { model.setAll(in: category, tier: .safe, selected: true) }
-                    Button("All Review") { model.setAll(in: category, tier: .review, selected: true) }
+                Menu("Tick") {
+                    Button("Tick all Safe") { model.setAll(in: category, tier: .safe, selected: true) }
+                    Button("Tick all Check-first") { model.setAll(in: category, tier: .review, selected: true) }
                     Divider()
-                    Button("None") {
+                    Button("Untick all") {
                         model.setAll(in: category, tier: .safe, selected: false)
                         model.setAll(in: category, tier: .review, selected: false)
                     }
@@ -332,10 +377,10 @@ private struct CategoryDetailView: View {
             }
             .padding(Tokens.Space.s)
             HStack {
-                Image(systemName: category.symbol).font(.title2).foregroundStyle(Tokens.Palette.accent)
+                IconTile(symbol: category.symbol, color: category.color, size: 48)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(category.displayName).font(Tokens.Font.title)
-                    Text(category.summary).font(.caption).foregroundStyle(.secondary)
+                    Text(category.summary).font(.callout).foregroundStyle(.secondary)
                 }
                 Spacer()
                 RollingBytes(bytes: items.reduce(0) { $0 + $1.allocatedSize })
@@ -360,9 +405,9 @@ private struct CategoryDetailView: View {
 
     private func sectionNote(_ tier: Tier) -> String {
         switch tier {
-        case .safe: model.settings.alwaysUseTrash ? "Moved to the Trash. Apps rebuild these." : "Deleted for good. Apps rebuild these."
-        case .review: "Not ticked for you. Check each one before you tick it."
-        default: "Tidy won't remove these."
+        case .safe: model.settings.alwaysUseTrash ? "Ticked for you. Moved to the Trash. Apps rebuild these." : "Ticked for you. Apps rebuild these by themselves."
+        case .review: "Not ticked for you. Look at each one before you tick it."
+        default: "Tidy will not remove these."
         }
     }
 
@@ -373,10 +418,16 @@ private struct CategoryDetailView: View {
                                          set: { _ in model.toggle(item) }))
                     .labelsHidden()
                     .disabled(!item.isCleanable)
-                    .accessibilityLabel("Select \(item.title)")
+                    .accessibilityLabel("Select \(item.plainTitle)")
+                IconTile(symbol: category.symbol, color: category.color, size: 32)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(item.title)
-                    Text(item.subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                    HStack(spacing: 6) {
+                        Text(item.plainTitle).font(.body.weight(.medium))
+                        if let q = item.plainQualifier {
+                            Text(q).font(.callout).foregroundStyle(.secondary)
+                        }
+                    }
+                    Text(item.plainDetail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     if let reason = item.blockedReason {
                         HStack(spacing: Tokens.Space.xs) {
                             Label(reason, systemImage: "pause.circle").font(.caption).foregroundStyle(Tokens.Palette.review)
@@ -388,19 +439,21 @@ private struct CategoryDetailView: View {
                     }
                 }
                 Spacer()
-                Text(ByteFormat.string(item.allocatedSize)).monospacedDigit()
+                SizePill(bytes: item.allocatedSize)
                 Button {
                     withAnimation(Tokens.Motion.ease(reduceMotion)) { expanded = expanded == item.id ? nil : item.id }
                 } label: { Image(systemName: "info.circle") }
                     .buttonStyle(.borderless)
-                    .accessibilityLabel("About \(item.title)")
+                    .accessibilityLabel("About \(item.plainTitle)")
             }
             if expanded == item.id {
                 ExplanationView(explanation: item.explanation)
                     .padding(.leading, 36)
+                Text(item.subtitle).font(.caption.monospaced()).foregroundStyle(.tertiary)
+                    .lineLimit(1).truncationMode(.middle).padding(.leading, 36)
                 HStack {
                     Button("Show in Finder") { Finder.reveal(item.url) }
-                    Button("Never Touch This") {
+                    Button("Never Remove This") {
                         if !model.settings.exclusions.contains(item.url.path) { model.settings.exclusions.append(item.url.path) }
                         model.selectedIDs.remove(item.id)
                     }
@@ -436,7 +489,7 @@ private struct ConfirmCleanSheet: View {
         let trash = items.filter(toTrash)
         let review = items.filter { $0.tier == .review }
         VStack(alignment: .leading, spacing: Tokens.Space.m) {
-            Text(model.settings.dryRun ? "Practice run" : "Clean \(items.count) items?").font(Tokens.Font.title)
+            Text(model.settings.dryRun ? "Practice run" : "Remove \(items.count) item\(items.count == 1 ? "" : "s")?").font(Tokens.Font.title)
             if model.settings.dryRun {
                 VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                     Text("Practice mode is on. Tidy will check every item and record what it would remove, but delete nothing.")
@@ -446,22 +499,22 @@ private struct ConfirmCleanSheet: View {
                 }
             }
             if !permanent.isEmpty {
-                row(symbol: "trash.slash", title: "Deleted for good",
-                    detail: "\(permanent.count) items that apps rebuild by themselves.",
+                row(symbol: "trash.slash", title: "Removed for good",
+                    detail: "\(permanent.count) things your apps rebuild by themselves.",
                     bytes: permanent.reduce(0) { $0 + $1.allocatedSize })
             }
             if !trash.isEmpty {
                 row(symbol: "trash", title: "Moved to the Trash",
-                    detail: "\(trash.count) items. You can put them back from History or the Trash. Space comes back when you empty the Trash.",
+                    detail: "\(trash.count) things. You can put them back from History or the Trash. The space comes back when you empty the Trash.",
                     bytes: trash.reduce(0) { $0 + $1.allocatedSize })
             }
             if !review.isEmpty {
-                DisclosureGroup("You picked \(review.count) Review items", isExpanded: $showReview) {
+                DisclosureGroup("You also picked \(review.count) \"check first\" item\(review.count == 1 ? "" : "s")", isExpanded: $showReview) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(review) { item in
                                 HStack {
-                                    Text(item.title).lineLimit(1)
+                                    Text(item.plainTitle).lineLimit(1)
                                     Spacer()
                                     Text(ByteFormat.string(item.allocatedSize)).monospacedDigit().foregroundStyle(.secondary)
                                 }
@@ -475,7 +528,7 @@ private struct ConfirmCleanSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(model.settings.dryRun ? "Run Practice" : "Clean Now") {
+                Button(model.settings.dryRun ? "Run Practice" : "Remove Now") {
                     dismiss()
                     model.clean()
                 }
@@ -498,5 +551,16 @@ private struct ConfirmCleanSheet: View {
             Text(ByteFormat.string(bytes)).font(Tokens.Font.number)
         }
         .tidyCard()
+    }
+}
+
+/// A checkmark list row: coloured tick, normal text.
+struct CheckLabelStyle: LabelStyle {
+    let color: Color
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            configuration.icon.foregroundStyle(color).font(.caption)
+            configuration.title
+        }
     }
 }

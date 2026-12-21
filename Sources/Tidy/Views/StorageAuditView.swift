@@ -22,9 +22,9 @@ struct StorageAuditView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !audit.scanned {
                 EmptyStateView(symbol: "list.bullet.rectangle.portrait", title: "See where space goes",
-                               message: "Lists app data in your Library and hidden folders, with the app each one belongs to. It only looks. Nothing is deleted here.")
-                Button("Start Audit") { audit.scan() }
-                    .buttonStyle(.borderedProminent).padding(.bottom, Tokens.Space.l)
+                               color: SidebarSection.storageAudit.color,
+                               message: "Lists the data apps keep in your Library and hidden folders, with the app each belongs to. It only looks. Nothing is deleted here.",
+                               actionTitle: "Start Report") { audit.scan() }
             } else {
                 summary(audit)
                 filters(audit)

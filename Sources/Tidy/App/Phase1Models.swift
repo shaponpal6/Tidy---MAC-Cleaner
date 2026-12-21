@@ -457,7 +457,11 @@ final class MonitorModel {
     private var highPressureChecks = 0
     private var lastShown: [MonitorAlert: Date] = [:]
     private var lastChange: (from: Date, to: Date, items: [GrowthChange])?
-    var change: (from: Date, to: Date, items: [GrowthChange])? { GrowthTracker.changes(in: snapshots) }
+    /// False: compare with the first measurement. True: with the one before the latest.
+    var compareWithPrevious = false
+    var change: (from: Date, to: Date, items: [GrowthChange])? {
+        GrowthTracker.changes(in: snapshots, minimumBytes: 50 * 1024 * 1024, sinceLast: compareWithPrevious)
+    }
 
     init(env: TidyEnvironment) {
         self.env = env

@@ -89,12 +89,15 @@ public protocol JunkRule: Sendable {
     /// When an item is blocked because an app is running, a name pattern for
     /// that app (see `OwnerMatch`), so the user can choose to quit it.
     func blockingApp(for url: URL, ctx: ScanContext) -> String?
+    /// True for rules that only run in an Advanced Scan.
+    var advancedOnly: Bool { get }
 }
 
 public extension JunkRule {
     func tier(for url: URL, size: Int64) -> Tier { tier }
     var deletionOverride: DeletionMode? { nil }
     var needsFreshAgeCheck: Bool { false }
+    var advancedOnly: Bool { false }
     func blockingApp(for url: URL, ctx: ScanContext) -> String? { nil }
 }
 

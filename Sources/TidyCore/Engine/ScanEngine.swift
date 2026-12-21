@@ -8,6 +8,25 @@ public enum ScanEvent: Sendable {
     case folderRequest(FolderRequest)
 }
 
+/// Regular Scan lists only things apps rebuild by themselves (caches, logs,
+/// temporary files). Advanced Scan digs much deeper and also lists
+/// build output and leftovers; none of it is ticked for you.
+public enum ScanMode: String, Codable, Sendable, CaseIterable, Identifiable {
+    case regular, advanced
+    public var id: String { rawValue }
+    public var displayName: String { self == .regular ? "Regular Scan" : "Advanced Scan" }
+
+    /// Categories that only an Advanced Scan looks at.
+    static let advancedOnlyCategories: Set<CategoryID> = [.projects, .leftovers, .iosDevices]
+
+    func includes(_ rule: any JunkRule) -> Bool {
+        switch self {
+        case .advanced: return true
+        case .regular: return !rule.advancedOnly && !ScanMode.advancedOnlyCategories.contains(rule.category)
+        }
+    }
+}
+
 /// Runs the junk rules. Shown-only items (running app, open file, too new)
 /// are reported with a reason and can never be cleaned.
 public struct ScanEngine: Sendable {
@@ -27,6 +46,7 @@ public struct ScanEngine: Sendable {
 
     public func scan(settings: TidySettings,
                      categories: Set<CategoryID>? = nil,
+                     mode: ScanMode = .regular,
                      processes: ProcessSnapshot? = nil,
                      openFiles: OpenFilesSnapshot? = nil,
                      now: Date = Date(),
@@ -44,7 +64,7 @@ public struct ScanEngine: Sendable {
         var requests: [FolderRequest] = []
         var unreadable: [String] = []
 
-        for rule in rules where wanted.contains(rule.category) {
+        for rule in rules where wanted.contains(rule.category) && mode.includes(rule) {
             try Task.checkCancellation()
             onEvent(.ruleStarted(title: rule.title, category: rule.category))
             let output: RuleOutput

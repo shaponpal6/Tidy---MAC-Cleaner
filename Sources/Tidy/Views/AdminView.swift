@@ -15,9 +15,9 @@ struct AdminView: View {
             if admin.scanning {
                 ProgressView("Looking in system folders…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !admin.scanned {
-                EmptyStateView(symbol: "lock.shield", title: "System cleanup (administrator)",
-                               message: "Lists system-wide caches and logs, downloaded macOS updates and Time Machine local snapshots. Scanning needs no password. Removing asks macOS for your password or Touch ID each time. Apple's own files are never listed.")
-                Button("Scan System Folders") { admin.scan() }.buttonStyle(.borderedProminent).padding(.bottom, Tokens.Space.l)
+                EmptyStateView(symbol: "lock.shield", title: "System files", color: SidebarSection.admin.color,
+                               message: "Shows temporary files and logs shared by every user of this Mac, old macOS updates and Time Machine backup points. Looking needs no password. Removing asks for your password or Touch ID each time. Apple's own files are never listed.",
+                               actionTitle: "Look at System Files") { admin.scan() }
             } else {
                 HStack {
                     Text("\(admin.items.count) items · \(ByteFormat.string(admin.totalBytes))").foregroundStyle(.secondary)
@@ -38,7 +38,7 @@ struct AdminView: View {
         .safeAreaInset(edge: .bottom) {
             if !admin.selection.isEmpty || admin.alsoPurge {
                 SelectionBar(selectedBytes: admin.selectedBytes, count: admin.selection.count) {
-                    Button("Remove as Administrator…") { confirming = true }
+                    Button("Remove…") { confirming = true }
                         .buttonStyle(.borderedProminent).disabled(admin.running)
                 }
             }

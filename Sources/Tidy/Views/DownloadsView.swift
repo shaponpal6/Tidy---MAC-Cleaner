@@ -16,9 +16,9 @@ struct DownloadsView: View {
                 ProgressView("Reading Downloads…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !dl.scanned {
                 EmptyStateView(symbol: "arrow.down.circle", title: "Tidy up Downloads",
-                               message: "Shows every item in Downloads, with hints for copies like “file (1).zip”, archives you already extracted, and old installers. You choose what goes to the Trash.")
-                Button("Scan Downloads") { dl.scan(exclusions: model.settings.exclusionURLs) }
-                    .buttonStyle(.borderedProminent).padding(.bottom, Tokens.Space.l)
+                               color: SidebarSection.downloads.color,
+                               message: "Shows everything in Downloads, with hints for repeated copies, zip files you already opened and old installers. You choose what goes to the Trash.",
+                               actionTitle: "Scan Downloads") { dl.scan(exclusions: model.settings.exclusionURLs) }
             } else {
                 HStack {
                     Picker("Show", selection: $bindable.filter) {

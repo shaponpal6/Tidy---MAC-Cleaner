@@ -6,7 +6,7 @@ import Foundation
 public enum RuleCatalog {
     public static var all: [any JunkRule] {
         general + browsers + xcode + iosDevices + androidJS + devTools + video + photoAudio + mail + appCaches
-            + [LeftoversRule(), ContainerCachesRule(), ElectronCachesRule(), ProjectArtifactsRule(), GeneralCachesRule()]
+            + [LeftoversRule(), ContainerCachesRule(), ElectronCachesRule(), ProjectArtifactsRule(), GeneralCachesRule(), DeepCacheRule()]
     }
 
     public static func rule(id: String) -> (any JunkRule)? {

@@ -25,9 +25,9 @@ struct LargeFilesView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !lf.scanned {
                 EmptyStateView(symbol: "doc.text.magnifyingglass", title: "Find big files",
-                               message: "Lists files over 100 MB in your home folder. You pick what goes; it goes to the Trash.")
-                Button("Scan Home Folder") { lf.scan(exclusions: model.settings.exclusionURLs) }
-                    .buttonStyle(.borderedProminent).padding(.bottom, Tokens.Space.l)
+                               color: SidebarSection.largeFiles.color,
+                               message: "Finds large videos, zip files, disk images and other big files, plus the downloaded libraries inside your projects (like node_modules). Your project files themselves are never listed. You pick what goes, and it goes to the Trash.",
+                               actionTitle: "Scan for Big Files") { lf.scan(exclusions: model.settings.exclusionURLs) }
             } else {
                 table(bindable)
             }
@@ -96,10 +96,10 @@ struct LargeFilesView: View {
         @Bindable var lf = lf
         let rows = lf.visible.sorted(using: sortOrder)
         return Table(rows, selection: $lf.selection, sortOrder: $sortOrder) {
-            TableColumn("Name", value: \.url.lastPathComponent) { file in
+            TableColumn("Name", value: \.displayName) { file in
                 Label {
                     VStack(alignment: .leading) {
-                        Text(file.url.lastPathComponent).lineLimit(1)
+                        Text(file.displayName).lineLimit(1)
                         Text(file.url.deletingLastPathComponent().path).font(.caption).foregroundStyle(.secondary)
                             .lineLimit(1).truncationMode(.middle)
                     }

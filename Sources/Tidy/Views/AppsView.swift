@@ -130,7 +130,7 @@ struct AppsView: View {
     private func leftovers(_ am: AppsModel) -> some View {
         VStack(spacing: 0) {
             if am.leftovers.isEmpty {
-                EmptyStateView(symbol: "checkmark.circle", title: "No leftovers",
+                EmptyStateView(symbol: "checkmark.seal.fill", title: "No leftovers", color: .green,
                                message: "No files from removed apps were found.")
             } else {
                 List {

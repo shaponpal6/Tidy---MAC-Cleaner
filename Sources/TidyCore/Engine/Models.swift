@@ -67,35 +67,35 @@ public enum CategoryID: String, Codable, Sendable, CaseIterable, Identifiable, H
     public var displayName: String {
         switch self {
         case .general: "System Junk"
-        case .appCaches: "App Caches"
-        case .browsersChat: "Browsers & Chat"
-        case .xcodeIOS: "Xcode"
-        case .iosDevices: "iPhone & iPad"
-        case .androidJS: "Android & JS"
-        case .devTools: "Other Dev Tools"
-        case .projects: "Project Build Files"
-        case .videoEditing: "Video Editing"
-        case .photoAudio: "Photo & Audio"
+        case .appCaches: "App Temporary Files"
+        case .browsersChat: "Browsers & Messaging"
+        case .xcodeIOS: "Apple App Building"
+        case .iosDevices: "iPhone & iPad Backups"
+        case .androidJS: "Android & Web Building"
+        case .devTools: "Programming Tools"
+        case .projects: "Old Project Files"
+        case .videoEditing: "Video Editing Leftovers"
+        case .photoAudio: "Photo & Audio Leftovers"
         case .mail: "Mail"
-        case .leftovers: "Leftovers of Removed Apps"
+        case .leftovers: "Leftovers of Deleted Apps"
         }
     }
 
     /// One plain sentence shown under the category name.
     public var summary: String {
         switch self {
-        case .general: "Logs, crash reports, temporary files, old installers and the Trash."
-        case .appCaches: "Caches that apps keep in ~/Library, in app containers and in Electron apps."
-        case .browsersChat: "Browser and chat app caches. Logins, cookies and history are never touched."
-        case .xcodeIOS: "DerivedData, device support files, simulators and archives."
-        case .iosDevices: "iPhone and iPad backups and downloaded software updates."
-        case .androidJS: "Gradle, npm, Yarn, pnpm, Expo and Android SDK files."
-        case .devTools: "Homebrew, pip, Composer, Cargo, Maven, JetBrains, VS Code and more."
-        case .projects: "node_modules, vendor, build and similar folders in projects idle for 30 days."
-        case .videoEditing: "Media caches of Premiere, After Effects, CapCut, DaVinci and Final Cut."
-        case .photoAudio: "Photoshop temp files and Lightroom previews."
-        case .mail: "Attachments Mail saved when you opened them."
-        case .leftovers: "Files left behind by apps you already deleted."
+        case .general: "Old logs, error reports, temporary files, installers and the Trash."
+        case .appCaches: "Speed-up copies your apps keep. They rebuild themselves."
+        case .browsersChat: "Saved website and chat pieces. Your logins and history are never touched."
+        case .xcodeIOS: "Leftovers from building iPhone and Mac apps. Only useful if you make apps."
+        case .iosDevices: "Old iPhone and iPad backups and downloaded updates."
+        case .androidJS: "Downloads and leftovers from making Android apps and websites."
+        case .devTools: "Downloads kept by programming tools. They download again when needed."
+        case .projects: "Rebuildable files inside projects you have not opened for a while."
+        case .videoEditing: "Preview files from Premiere, After Effects, CapCut, DaVinci and Final Cut."
+        case .photoAudio: "Photoshop scratch files and Lightroom previews."
+        case .mail: "Copies of attachments Mail saved when you opened them."
+        case .leftovers: "Files still on your Mac from apps you already deleted."
         }
     }
 

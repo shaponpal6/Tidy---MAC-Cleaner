@@ -13,10 +13,10 @@ struct RootView: View {
                 Section {
                     ForEach([SidebarSection.dashboard, .smartScan, .performance, .monitor]) { row($0) }
                 }
-                Section("Find space") {
+                Section("Free up space") {
                     ForEach([SidebarSection.diskMap, .appData, .downloads, .devTools, .admin, .largeFiles, .storageAudit, .duplicates, .apps]) { row($0) }
                 }
-                Section("Help") {
+                Section("More") {
                     ForEach([SidebarSection.guide, .history, .settings]) { row($0) }
                 }
             }
@@ -49,7 +49,13 @@ struct RootView: View {
     }
 
     private func row(_ section: SidebarSection) -> some View {
-        Label(section.title, systemImage: section.symbol).tag(section)
+        Label {
+            Text(section.title)
+        } icon: {
+            IconTile(symbol: section.symbol, color: section.color, size: 24)
+        }
+        .padding(.vertical, 2)
+        .tag(section)
     }
 
     @ViewBuilder private var detail: some View {

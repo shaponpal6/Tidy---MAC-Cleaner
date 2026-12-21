@@ -8,20 +8,20 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
 
     var title: String {
         switch self {
-        case .dashboard: "Dashboard"
-        case .smartScan: "Smart Scan"
-        case .performance: "Performance"
-        case .monitor: "Monitor"
-        case .largeFiles: "Large Files"
-        case .diskMap: "Space Explorer"
-        case .appData: "App Data"
+        case .dashboard: "Overview"
+        case .smartScan: "Smart Clean"
+        case .performance: "Speed"
+        case .monitor: "Trends"
+        case .largeFiles: "Big Files"
+        case .diskMap: "Storage Map"
+        case .appData: "Apps' Hidden Data"
         case .downloads: "Downloads"
-        case .devTools: "Dev Tools & Extras"
-        case .admin: "System (Admin)"
-        case .storageAudit: "Storage Audit"
-        case .duplicates: "Duplicates"
-        case .apps: "Apps"
-        case .guide: "Guide"
+        case .devTools: "Developer Extras"
+        case .admin: "System Files"
+        case .storageAudit: "Storage Report"
+        case .duplicates: "Duplicate Files"
+        case .apps: "Uninstall Apps"
+        case .guide: "Help"
         case .history: "History"
         case .settings: "Settings"
         }
@@ -113,6 +113,8 @@ final class AppModel {
 
     // Smart Scan
     var phase: ScanPhase = .idle
+    /// Regular or Advanced. Rescans (after quitting an app) keep the mode.
+    var scanMode: ScanMode = .regular
     var currentRule = ""
     var currentPath = ""
     var liveItems: [JunkItem] = []
@@ -239,7 +241,9 @@ final class AppModel {
 
     var isScanning: Bool { phase == .scanning }
 
-    func startScan() {
+    func startScan(_ mode: ScanMode? = nil) {
+        if let mode { scanMode = mode }
+        let mode = scanMode
         guard phase != .scanning && phase != .cleaning else { return }
         scanTask?.cancel()
         phase = .scanning
@@ -254,15 +258,16 @@ final class AppModel {
         scanTask = Task { [weak self] in
             do {
                 let result = try await Task.detached(priority: .userInitiated) {
-                    try await engine.scan(settings: settings) { event in
+                    try await engine.scan(settings: settings, mode: mode) { event in
                         Task { @MainActor [weak self] in self?.handle(event) }
                     }
                 }.value
                 guard let self else { return }
                 self.report = result
                 self.liveItems = result.items
-                // Safe items are pre-selected; Review items wait for a tick.
-                self.selectedIDs = Set(result.items.filter { $0.tier == .safe && $0.isCleanable }.map(\.id))
+                // Regular: Safe items are pre-ticked (still removed only when you press Remove).
+                // Advanced: nothing is ticked; you pick one by one.
+                self.selectedIDs = mode == .advanced ? [] : Set(result.items.filter { $0.tier == .safe && $0.isCleanable }.map(\.id))
                 self.phase = .results
             } catch {
                 guard let self else { return }
@@ -334,7 +339,14 @@ final class AppModel {
     func askToQuit(owner: String) {
         let apps = runningApps(for: owner)
         guard !apps.isEmpty else {
-            errorMessage = "That app is not open as a regular app, so Tidy cannot ask it to quit. Quit it yourself, then scan again."
+            let lower = owner.lowercased()
+            if lower.contains("java") || lower.contains("gradle") {
+                errorMessage = "Java is running in the background, usually Android Studio or the Gradle helper. Close Android Studio, or open Terminal and run:  ./gradlew --stop   (inside your Android project). Then scan again and these files can be picked."
+            } else if lower.contains("node") {
+                errorMessage = "Node is running in the background, usually a website you are building. Stop it (press Ctrl+C in its Terminal window), then scan again."
+            } else {
+                errorMessage = "\(owner) is running in the background and is not a normal window, so Tidy cannot close it for you. Close it yourself, then scan again."
+            }
             return
         }
         let names = Array(Set(apps.compactMap(\.localizedName))).sorted()

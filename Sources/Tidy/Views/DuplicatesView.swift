@@ -21,9 +21,17 @@ struct DuplicatesView: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !dm.scanned {
                 EmptyStateView(symbol: "plus.square.on.square", title: "Find duplicate files",
-                               message: "Tidy compares file contents, not names. The oldest copy of each file is kept.")
+                               color: SidebarSection.duplicates.color,
+                               message: "Tidy compares what is inside your files, not their names, and always keeps one copy of each. The oldest copy is suggested to keep. Choose the folders above, then scan.",
+                               actionTitle: "Find Duplicates") {
+                    dm.scan(minimumMB: model.settings.duplicateMinimumMB, exclusions: model.settings.exclusionURLs)
+                }
             } else if dm.groups.isEmpty {
-                EmptyStateView(symbol: "checkmark.circle", title: "No duplicates found", message: "Nothing to do here.")
+                EmptyStateView(symbol: "checkmark.seal.fill", title: "No duplicates found", color: .green,
+                               message: "Every file in these folders is unique. Nothing to clean up here.",
+                               actionTitle: "Scan Again", actionSymbol: "arrow.clockwise") {
+                    dm.scan(minimumMB: model.settings.duplicateMinimumMB, exclusions: model.settings.exclusionURLs)
+                }
             } else {
                 List {
                     ForEach(dm.groups) { group in
@@ -92,9 +100,12 @@ struct DuplicatesView: View {
             if dm.scanned && !dm.groups.isEmpty {
                 Text("\(ByteFormat.string(dm.reclaimable)) in extra copies").foregroundStyle(.secondary).monospacedDigit()
             }
-            Button("Scan") { dm.scan(minimumMB: model.settings.duplicateMinimumMB, exclusions: model.settings.exclusionURLs) }
-                .buttonStyle(.borderedProminent)
-                .disabled(dm.scanning)
+            if dm.scanned && !dm.scanning {
+                Button("Scan Again", systemImage: "arrow.clockwise") {
+                    dm.scan(minimumMB: model.settings.duplicateMinimumMB, exclusions: model.settings.exclusionURLs)
+                }
+                .buttonStyle(.bordered)
+            }
         }
         .padding(Tokens.Space.s)
     }

@@ -2,7 +2,7 @@ import Foundation
 import UniformTypeIdentifiers
 
 public enum FileKind: String, CaseIterable, Codable, Sendable, Identifiable {
-    case video, audio, image, archive, diskImage, document, app, other
+    case video, audio, image, archive, diskImage, document, app, libraries, other
     public var id: String { rawValue }
 
     public var displayName: String {
@@ -14,6 +14,7 @@ public enum FileKind: String, CaseIterable, Codable, Sendable, Identifiable {
         case .diskImage: "Disk images"
         case .document: "Documents"
         case .app: "Apps"
+        case .libraries: "Project libraries"
         case .other: "Other"
         }
     }
@@ -27,6 +28,7 @@ public enum FileKind: String, CaseIterable, Codable, Sendable, Identifiable {
         case .diskImage: "externaldrive"
         case .document: "doc.text"
         case .app: "app"
+        case .libraries: "shippingbox"
         case .other: "doc"
         }
     }
@@ -54,6 +56,13 @@ public struct LargeFile: Identifiable, Sendable, Hashable {
     public let modified: Date?
     public let lastOpened: Date?
     public let identity: FileIdentity?
+
+    /// Name shown to people: libraries read "Website libraries — my-site".
+    public var displayName: String {
+        guard kind == .libraries else { return url.lastPathComponent }
+        let what = PlainLanguage.folder(url.lastPathComponent)?.title ?? url.lastPathComponent
+        return "\(what) — \(url.deletingLastPathComponent().lastPathComponent)"
+    }
 
     public var picked: PickedFile { PickedFile(url: url, bytes: bytes, identity: identity) }
 }
@@ -104,6 +113,15 @@ public struct LargeFileScanner: Sendable {
                 }
                 var info = stat()
                 guard lstat(url.path, &info) == 0 else { continue }
+                // A project folder: its own files are never listed, only the
+                // libraries it can rebuild (node_modules, Pods, .venv...).
+                if (info.st_mode & S_IFMT) == S_IFDIR, isProjectRoot(url) {
+                    for lib in libraryFolders(in: url, depth: 0) {
+                        guard lib.bytes >= minimumBytes else { continue }
+                        results.append(lib)
+                    }
+                    enumerator.skipDescendants(); continue
+                }
                 if info.st_flags & FileSizer.datalessFlag != 0 {
                     if (info.st_mode & S_IFMT) == S_IFDIR { enumerator.skipDescendants() }
                     continue   // iCloud-only: not on this disk, and must not download
@@ -121,6 +139,56 @@ public struct LargeFileScanner: Sendable {
             }
         }
         return results.sorted { $0.bytes > $1.bytes }
+    }
+}
+
+extension LargeFileScanner {
+    static let projectMarkers = ["package.json", "Package.swift", "pubspec.yaml", "build.gradle", "build.gradle.kts",
+                                 "settings.gradle", "settings.gradle.kts", "Cargo.toml", "pom.xml", "composer.json",
+                                 "pyproject.toml", "requirements.txt", "Gemfile", "go.mod", "Podfile", "CMakeLists.txt",
+                                 ".git"]
+    /// Rebuildable library folders, with the file that proves they belong to a project.
+    static let libraryNames: [String: [String]] = [
+        "node_modules": ["package.json"], "Pods": ["Podfile"], ".venv": [], "venv": ["pyvenv.cfg"],
+        ".dart_tool": ["pubspec.yaml"], ".next": ["package.json"], ".nuxt": ["package.json"]
+    ]
+
+    /// True when the folder looks like a software project. The home folder and
+    /// its ordinary top-level folders never count.
+    public func isProjectRoot(_ url: URL) -> Bool {
+        let parent = url.deletingLastPathComponent()
+        if url.isSamePath(as: env.home) { return false }
+        if parent.isSamePath(as: env.home),
+           ["Desktop", "Documents", "Downloads", "Movies", "Music", "Pictures", "Public", "Applications"].contains(url.lastPathComponent) {
+            return false
+        }
+        let fm = FileManager.default
+        return LargeFileScanner.projectMarkers.contains { fm.fileExists(atPath: url.appendingPathComponent($0).path) }
+    }
+
+    /// Library folders inside a project (a few levels deep for monorepos).
+    func libraryFolders(in project: URL, depth: Int) -> [LargeFile] {
+        let fm = FileManager.default
+        guard depth <= 3, let names = try? fm.contentsOfDirectory(atPath: project.path) else { return [] }
+        var found: [LargeFile] = []
+        for name in names.sorted() where name != ".git" {
+            let url = project.appendingPathComponent(name)
+            guard PathPattern.isRealDirectory(url) else { continue }
+            if let needs = LargeFileScanner.libraryNames[name] {
+                let ok = needs.isEmpty || needs.contains { fm.fileExists(atPath: project.appendingPathComponent($0).path) }
+                if ok {
+                    let m = FileSizer.measure(url)
+                    if m.bytes > 0 {
+                        found.append(LargeFile(url: url, bytes: m.bytes, kind: .libraries, modified: m.newestModification,
+                                               lastOpened: nil, identity: FileIdentity.of(url)))
+                    }
+                }
+                continue
+            }
+            if name.hasPrefix(".") || ["build", "dist", "target", "Library", "Pods"].contains(name) { continue }
+            found += libraryFolders(in: url, depth: depth + 1)
+        }
+        return found
     }
 }
 
