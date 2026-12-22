@@ -304,7 +304,7 @@ struct SelectionBar<Actions: View>: View {
         }
         .padding(.horizontal, Tokens.Space.s)
         .padding(.vertical, Tokens.Space.xs + 2)
-        .glassEffect(.regular, in: .rect(cornerRadius: Tokens.radius))
+        .glassBar()
         .padding(Tokens.Space.s)
     }
 }
@@ -362,5 +362,16 @@ extension Color {
         return Color(red: a.redComponent * (1 - t) + b.redComponent * t,
                      green: a.greenComponent * (1 - t) + b.greenComponent * t,
                      blue: a.blueComponent * (1 - t) + b.blueComponent * t)
+    }
+}
+
+private extension View {
+    /// Liquid Glass on macOS 26; a frosted material on older versions.
+    @ViewBuilder func glassBar() -> some View {
+        if #available(macOS 26.0, *) {
+            glassEffect(.regular, in: .rect(cornerRadius: Tokens.radius))
+        } else {
+            background(.regularMaterial, in: RoundedRectangle(cornerRadius: Tokens.radius))
+        }
     }
 }

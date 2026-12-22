@@ -1,5 +1,6 @@
 #!/bin/bash
 # Builds Tidy.app for Apple silicon.
+#   TIDY_UNIVERSAL=1 Scripts/build.sh   also runs on Intel Macs (needs ~2x disk)
 #   Scripts/build.sh            release build into build/Tidy.app
 #   Scripts/build.sh debug      debug build
 # Signs with the "Tidy Local Signing" certificate if it is in your keychain
@@ -11,14 +12,19 @@ CONFIG="${1:-release}"
 IDENTITY="${TIDY_SIGNING_IDENTITY:-Tidy Local Signing}"
 APP="build/Tidy.app"
 
-echo "==> swift build ($CONFIG, arm64)"
-swift build -c "$CONFIG" --arch arm64 --product Tidy
-BIN_DIR="$(swift build -c "$CONFIG" --arch arm64 --show-bin-path)"
+ARCHS="arm64"
+[ "${TIDY_UNIVERSAL:-0}" = "1" ] && ARCHS="arm64 x86_64"
+BINS=()
+for ARCH in $ARCHS; do
+    echo "==> swift build ($CONFIG, $ARCH)"
+    swift build -c "$CONFIG" --arch "$ARCH" --product Tidy
+    BINS+=("$(swift build -c "$CONFIG" --arch "$ARCH" --show-bin-path)/Tidy")
+done
 
 echo "==> Assembling $APP"
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
-cp "$BIN_DIR/Tidy" "$APP/Contents/MacOS/Tidy"
+lipo -create "${BINS[@]}" -output "$APP/Contents/MacOS/Tidy"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 printf 'APPL????' > "$APP/Contents/PkgInfo"

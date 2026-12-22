@@ -8,7 +8,7 @@ import PackageDescription
 let package = Package(
     name: "Tidy",
     platforms: [
-        .macOS("26.0")
+        .macOS(.v14)
     ],
     products: [
         .library(name: "TidyCore", targets: ["TidyCore"]),

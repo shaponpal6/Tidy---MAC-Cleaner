@@ -135,14 +135,21 @@ struct DashboardView: View {
             }
             .frame(height: 14)
             .accessibilityHidden(true)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), alignment: .leading)], spacing: Tokens.Space.xs) {
+            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: Tokens.Space.s, alignment: .leading)],
+                      alignment: .leading, spacing: Tokens.Space.s) {
                 ForEach(model.usage) { slice in
-                    HStack(spacing: Tokens.Space.xs) {
-                        Circle().fill(slice.color).frame(width: 8, height: 8)
-                        Label(slice.name, systemImage: slice.symbol)
-                        Spacer()
-                        Text(ByteFormat.string(slice.bytes)).monospacedDigit().foregroundStyle(.secondary)
+                    HStack(spacing: Tokens.Space.s) {
+                        IconTile(symbol: slice.symbol, color: slice.color, size: 32)
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(slice.name).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                                .minimumScaleFactor(0.85)
+                            Text(ByteFormat.string(slice.bytes)).font(.headline).monospacedDigit()
+                        }
+                        Spacer(minLength: 0)
                     }
+                    .padding(Tokens.Space.xs)
+                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(slice.color.opacity(0.08)))
+                    .help(slice.id == "system" ? "macOS itself, temporary memory files, other users and anything Tidy is not allowed to read." : slice.name)
                     .accessibilityElement(children: .combine)
                 }
             }

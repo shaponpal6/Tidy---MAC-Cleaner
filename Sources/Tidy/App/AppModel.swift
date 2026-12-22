@@ -206,9 +206,18 @@ final class AppModel {
                 .map { home.appendingPathComponent($0) }, .orange),
             ("library", "App data (~/Library)", "folder", [home.appendingPathComponent("Library")], .purple)
         ]
+        // Everything else in the home folder (project folders, backups, other
+        // hidden folders), so it is not wrongly counted as macOS.
+        let counted: Set<String> = ["Applications", "Documents", "Desktop", "Downloads", "Pictures", "Music",
+                                    "Movies", "Library", ".gradle", ".npm", ".android", ".ollama", ".Trash"]
+        let others = ((try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? [])
+            .filter { !counted.contains($0) }
+            .map { home.appendingPathComponent($0) }
+        let allGroups = groups + [("projects", "Projects & other folders", "folder.badge.gearshape", others, Color.green),
+                                  ("trash", "Trash", "trash", [home.appendingPathComponent(".Trash")], Color.brown)]
         var slices: [UsageSlice] = []
         await withTaskGroup(of: UsageSlice.self) { group in
-            for (id, name, symbol, urls, color) in groups {
+            for (id, name, symbol, urls, color) in allGroups {
                 group.addTask {
                     let ledger = FileSizer.Ledger()
                     var total: Int64 = 0
@@ -231,10 +240,10 @@ final class AppModel {
         }
         if let disk {
             let known = slices.reduce(Int64(0)) { $0 + $1.bytes }
-            slices.append(UsageSlice(id: "system", name: "macOS & other", symbol: "gearshape.2",
+            slices.append(UsageSlice(id: "system", name: "macOS & system files", symbol: "gearshape.2",
                                      bytes: max(0, disk.used - known), color: .gray))
         }
-        usage = slices.sorted { $0.bytes > $1.bytes }
+        usage = slices.filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
     }
 
     // MARK: Smart Scan
