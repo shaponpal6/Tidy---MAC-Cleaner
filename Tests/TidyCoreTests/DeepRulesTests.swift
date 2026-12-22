@@ -14,8 +14,19 @@ final class DeepRulesTests: XCTestCase {
                       processes: ProcessSnapshot = .empty) async throws -> ScanReport {
         var settings = TidySettings()
         settings.dryRun = true
-        return try await ScanEngine(env: box.env).scan(settings: settings, categories: categories,
+        return try await ScanEngine(env: box.env).scan(settings: settings, categories: categories, mode: .advanced,
                                                        processes: processes, openFiles: .empty)
+    }
+
+    // MARK: Scan modes
+
+    func testRegularScanLeavesProjectsToAdvancedScan() async throws {
+        try box.file("Developer/shop/package.json", bytes: 200)
+        try box.file("Developer/shop/node_modules/left-pad/index.js", bytes: 8 * 1024)
+        try box.age("Developer/shop", to: longAgo)
+        let report = try await ScanEngine(env: box.env).scan(settings: TidySettings(), mode: .regular,
+                                                             processes: .empty, openFiles: .empty)
+        XCTAssertFalse(report.items.contains { $0.ruleID == "projects.buildArtifacts" })
     }
 
     // MARK: Project build files

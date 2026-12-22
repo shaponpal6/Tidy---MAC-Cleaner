@@ -16,7 +16,7 @@ final class ScanCleanTests: XCTestCase {
     }
 
     private func scan(_ settings: TidySettings, categories: Set<CategoryID> = [.xcodeIOS]) async throws -> ScanReport {
-        try await ScanEngine(env: box.env).scan(settings: settings, categories: categories,
+        try await ScanEngine(env: box.env).scan(settings: settings, categories: categories, mode: .advanced,
                                                 processes: .empty, openFiles: .empty)
     }
 
