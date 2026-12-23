@@ -34,19 +34,19 @@ struct AppsView: View {
         .confirmationDialog("Uninstall \(confirmUninstall?.name ?? "")?",
                             isPresented: Binding(get: { confirmUninstall != nil }, set: { if !$0 { confirmUninstall = nil } }),
                             presenting: confirmUninstall) { app in
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { am.uninstall(app, model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { am.uninstall(app, model: model) }
         } message: { app in
             Text("The app and \(am.relatedSelection.count) related items go to the Trash. You can put them back.")
         }
         .confirmationDialog("Move the selected leftovers to the Trash?", isPresented: $confirmLeftovers) {
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { am.trashLeftovers(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { am.trashLeftovers(model: model) }
         }
         .alert("Done", isPresented: Binding(get: { am.lastResult != nil }, set: { if !$0 { am.lastResult = nil } })) {
             Button("OK") { am.lastResult = nil }
         } message: {
             if let r = am.lastResult {
                 Text(r.dryRun ? "Practice run: \(r.entry.items.count) items would move to the Trash."
-                              : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).")
+                              : String(localized: "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)."))
             }
         }
     }
@@ -63,7 +63,7 @@ struct AppsView: View {
                         .resizable().frame(width: 24, height: 24)
                     VStack(alignment: .leading) {
                         Text(app.name)
-                        Text(app.lastUsed.map { "Used \($0.relative)" } ?? "Never opened")
+                        Text(app.lastUsed.map { String(localized: "Used \($0.relative)") } ?? "Never opened".tr)
                             .font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
@@ -121,8 +121,8 @@ struct AppsView: View {
                 .padding(Tokens.Space.m)
             }
         } else {
-            EmptyStateView(symbol: "app.badge", title: "Pick an app",
-                           message: "Tidy shows the app's caches and settings files, so an uninstall leaves nothing behind.")
+            EmptyStateView(symbol: "app.badge", title: "Pick an app".tr,
+                           message: "Tidy shows the app's caches and settings files, so an uninstall leaves nothing behind.".tr)
         }
     }
 
@@ -131,8 +131,8 @@ struct AppsView: View {
     private func leftovers(_ am: AppsModel) -> some View {
         VStack(spacing: 0) {
             if am.leftovers.isEmpty {
-                EmptyStateView(symbol: "checkmark.seal.fill", title: "No leftovers", color: .green,
-                               message: "No files from removed apps were found.")
+                EmptyStateView(symbol: "checkmark.seal.fill", title: "No leftovers".tr, color: .green,
+                               message: "No files from removed apps were found.".tr)
             } else {
                 SelectAllBar(ids: am.leftovers.flatMap(\.files).map(\.url),
                              selection: Binding(get: { am.leftoverSelection }, set: { am.leftoverSelection = $0 }))

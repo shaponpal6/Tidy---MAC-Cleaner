@@ -25,10 +25,10 @@ struct LargeFilesView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !lf.scanned {
-                EmptyStateView(symbol: "doc.text.magnifyingglass", title: "Find big files",
+                EmptyStateView(symbol: "doc.text.magnifyingglass", title: "Find big files".tr,
                                color: SidebarSection.largeFiles.color,
-                               message: "Finds large videos, zip files, disk images and other big files, plus the downloaded libraries inside your projects (like node_modules). Your project files themselves are never listed. You pick what goes, and it goes to the Trash.",
-                               actionTitle: "Scan for Big Files") { lf.scan(exclusions: model.settings.exclusionURLs) }
+                               message: "Finds large videos, zip files, disk images and other big files, plus the downloaded libraries inside your projects (like node_modules). Your project files themselves are never listed. You pick what goes, and it goes to the Trash.".tr,
+                               actionTitle: "Scan for Big Files".tr) { lf.scan(exclusions: model.settings.exclusionURLs) }
             } else {
                 SelectAllBar(ids: lf.visible.map(\.url), selection: $bindable.selection)
                 table(bindable)
@@ -51,7 +51,7 @@ struct LargeFilesView: View {
         }
         .quickLookPreview($previewURL)
         .confirmationDialog("Move \(lf.selection.count) files to the Trash?", isPresented: $confirming) {
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { lf.trashSelected(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { lf.trashSelected(model: model) }
         } message: {
             Text(model.settings.dryRun
                  ? "Practice mode is on, so nothing will move."
@@ -62,7 +62,7 @@ struct LargeFilesView: View {
         } message: {
             if let r = lf.lastResult {
                 Text(r.dryRun ? "Practice run: \(r.entry.items.count) files would move to the Trash."
-                              : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).")
+                              : String(localized: "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)."))
             }
         }
     }

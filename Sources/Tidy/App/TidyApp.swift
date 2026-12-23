@@ -10,6 +10,7 @@ struct TidyApp: App {
 
     init() {
         let model = AppModel()
+        AppLanguage.apply(model.settings.guideLanguage)
         _model = State(initialValue: model)
         _scheduler = State(initialValue: Scheduler(model: model))
     }

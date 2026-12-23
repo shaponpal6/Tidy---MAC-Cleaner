@@ -19,10 +19,10 @@ public enum Tier: String, Codable, Sendable, CaseIterable, Comparable {
 
     public var displayName: String {
         switch self {
-        case .safe: "Safe"
-        case .review: "Review"
-        case .guide: "Guide"
-        case .locked: "Locked"
+        case .safe: "Safe".tr
+        case .review: "Review".tr
+        case .guide: "Guide".tr
+        case .locked: "Locked".tr
         }
     }
 
@@ -66,36 +66,36 @@ public enum CategoryID: String, Codable, Sendable, CaseIterable, Identifiable, H
 
     public var displayName: String {
         switch self {
-        case .general: "System Junk"
-        case .appCaches: "App Temporary Files"
-        case .browsersChat: "Browsers & Messaging"
-        case .xcodeIOS: "Apple App Building"
-        case .iosDevices: "iPhone & iPad Backups"
-        case .androidJS: "Android & Web Building"
-        case .devTools: "Programming Tools"
-        case .projects: "Old Project Files"
-        case .videoEditing: "Video Editing Leftovers"
-        case .photoAudio: "Photo & Audio Leftovers"
-        case .mail: "Mail"
-        case .leftovers: "Leftovers of Deleted Apps"
+        case .general: "System Junk".tr
+        case .appCaches: "App Temporary Files".tr
+        case .browsersChat: "Browsers & Messaging".tr
+        case .xcodeIOS: "Apple App Building".tr
+        case .iosDevices: "iPhone & iPad Backups".tr
+        case .androidJS: "Android & Web Building".tr
+        case .devTools: "Programming Tools".tr
+        case .projects: "Old Project Files".tr
+        case .videoEditing: "Video Editing Leftovers".tr
+        case .photoAudio: "Photo & Audio Leftovers".tr
+        case .mail: "Mail".tr
+        case .leftovers: "Leftovers of Deleted Apps".tr
         }
     }
 
     /// One plain sentence shown under the category name.
     public var summary: String {
         switch self {
-        case .general: "Old logs, error reports, temporary files, installers and the Trash."
-        case .appCaches: "Speed-up copies your apps keep. They rebuild themselves."
-        case .browsersChat: "Saved website and chat pieces. Your logins and history are never touched."
-        case .xcodeIOS: "Leftovers from building iPhone and Mac apps. Only useful if you make apps."
-        case .iosDevices: "Old iPhone and iPad backups and downloaded updates."
-        case .androidJS: "Downloads and leftovers from making Android apps and websites."
-        case .devTools: "Downloads kept by programming tools. They download again when needed."
-        case .projects: "Rebuildable files inside projects you have not opened for a while."
-        case .videoEditing: "Preview files from Premiere, After Effects, CapCut, DaVinci and Final Cut."
-        case .photoAudio: "Photoshop scratch files and Lightroom previews."
-        case .mail: "Copies of attachments Mail saved when you opened them."
-        case .leftovers: "Files still on your Mac from apps you already deleted."
+        case .general: "Old logs, error reports, temporary files, installers and the Trash.".tr
+        case .appCaches: "Speed-up copies your apps keep. They rebuild themselves.".tr
+        case .browsersChat: "Saved website and chat pieces. Your logins and history are never touched.".tr
+        case .xcodeIOS: "Leftovers from building iPhone and Mac apps. Only useful if you make apps.".tr
+        case .iosDevices: "Old iPhone and iPad backups and downloaded updates.".tr
+        case .androidJS: "Downloads and leftovers from making Android apps and websites.".tr
+        case .devTools: "Downloads kept by programming tools. They download again when needed.".tr
+        case .projects: "Rebuildable files inside projects you have not opened for a while.".tr
+        case .videoEditing: "Preview files from Premiere, After Effects, CapCut, DaVinci and Final Cut.".tr
+        case .photoAudio: "Photoshop scratch files and Lightroom previews.".tr
+        case .mail: "Copies of attachments Mail saved when you opened them.".tr
+        case .leftovers: "Files still on your Mac from apps you already deleted.".tr
         }
     }
 

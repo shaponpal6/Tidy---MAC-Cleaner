@@ -17,10 +17,10 @@ struct DevToolsView: View {
             VStack(alignment: .leading, spacing: Tokens.Space.m) {
                 DryRunBanner()
                 if !dev.scanned && !dev.scanning {
-                    EmptyStateView(symbol: "wrench.and.screwdriver", title: "Developer extras",
+                    EmptyStateView(symbol: "wrench.and.screwdriver", title: "Developer extras".tr,
                                    color: SidebarSection.devTools.color,
-                                   message: "For people who make apps and websites: finds old Android building tools and files in unusual places, and frees space from Homebrew and Docker. Everything is previewed first and asks before it runs.",
-                                   actionTitle: "Scan My Developer Tools") { dev.scan() }
+                                   message: "For people who make apps and websites: finds old Android building tools and files in unusual places, and frees space from Homebrew and Docker. Everything is previewed first and asks before it runs.".tr,
+                                   actionTitle: "Scan My Developer Tools".tr) { dev.scan() }
                         .frame(minHeight: 420)
                 } else if dev.scanning {
                     ProgressView("Looking…").frame(maxWidth: .infinity, minHeight: 200)
@@ -37,14 +37,14 @@ struct DevToolsView: View {
             ToolbarItem { Button("Rescan", systemImage: "arrow.clockwise") { dev.scan() }.disabled(dev.scanning) }
         }
         .confirmationDialog("Move \(dev.versionSelection.count) versions to the Trash?", isPresented: $confirmVersions) {
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { dev.trashVersions(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { dev.trashVersions(model: model) }
         } message: { Text("They go to the Trash. Android Studio or Gradle downloads a version again if a project needs it.") }
         .confirmationDialog("Move \(dev.selectedStrays.count) items to the Trash?", isPresented: $confirmStrays) {
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { dev.trashStrays(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { dev.trashStrays(model: model) }
         } message: { Text("Check each one first. These may be real work saved in the wrong place.") }
         .confirmationDialog(pendingAction?.title ?? "", isPresented: Binding(get: { pendingAction != nil }, set: { if !$0 { pendingAction = nil } })) {
             if let action = pendingAction {
-                Button(model.settings.dryRun ? "Practice Run" : "Run Cleanup", role: .destructive) { dev.run(action, model: model) }
+                Button(model.settings.dryRun ? "Practice Run".tr : "Run Cleanup".tr, role: .destructive) { dev.run(action, model: model) }
             }
         } message: { Text(pendingAction?.risk ?? "") }
         .alert("Developer Tools", isPresented: Binding(get: { dev.actionMessage != nil }, set: { if !$0 { dev.actionMessage = nil } })) {
@@ -55,7 +55,7 @@ struct DevToolsView: View {
         } message: {
             if let r = dev.lastResult {
                 Text(r.dryRun ? "Practice run: \(r.entry.items.count) items would move."
-                     : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)\(r.skipped.first.map { ": " + $0.reason } ?? "").")
+                     : String(localized: "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)\(r.skipped.first.map { ": " + $0.reason } ?? "")."))
             }
         }
     }
@@ -76,7 +76,7 @@ struct DevToolsView: View {
                     TableColumn("Component") { (v: DevVersion) in
                         VStack(alignment: .leading) {
                             Text("\(v.group) \(v.version)")
-                            Text(v.advice).font(.caption).foregroundStyle(v.isNewest ? .orange : .secondary)
+                            Text(v.advice.tr).font(.caption).foregroundStyle(v.isNewest ? .orange : .secondary)
                         }
                     }
                     TableColumn("Size") { Text(ByteFormat.string($0.bytes)).monospacedDigit() }.width(90)
@@ -100,8 +100,8 @@ struct DevToolsView: View {
                 VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
                     HStack {
                         VStack(alignment: .leading) {
-                            Text(action.title).font(.callout.weight(.semibold))
-                            Text(action.detail).font(.caption).foregroundStyle(.secondary)
+                            Text(action.title.tr).font(.callout.weight(.semibold))
+                            Text(action.detail.tr).font(.caption).foregroundStyle(.secondary)
                         }
                         Spacer()
                         if p?.loading == true { ProgressView().controlSize(.small) }

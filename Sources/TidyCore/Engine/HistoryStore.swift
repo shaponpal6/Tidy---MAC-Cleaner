@@ -16,16 +16,16 @@ public enum CleanOrigin: String, Codable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .smartScan: "Quick / Deep Scan"
-        case .scheduled: "Automatic clean (old version)"
-        case .largeFiles: "Large Files"
-        case .duplicates: "Duplicates"
-        case .apps: "Apps"
-        case .explorer: "Space Explorer"
-        case .appData: "App Data"
-        case .downloads: "Downloads"
-        case .devTools: "Developer Tools"
-        case .admin: "System (administrator)"
+        case .smartScan: "Quick / Deep Scan".tr
+        case .scheduled: "Automatic clean (old version)".tr
+        case .largeFiles: "Large Files".tr
+        case .duplicates: "Duplicates".tr
+        case .apps: "Apps".tr
+        case .explorer: "Space Explorer".tr
+        case .appData: "App Data".tr
+        case .downloads: "Downloads".tr
+        case .devTools: "Developer Tools".tr
+        case .admin: "System (administrator)".tr
         }
     }
 }

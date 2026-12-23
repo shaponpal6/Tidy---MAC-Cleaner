@@ -8,8 +8,8 @@ struct HistoryView: View {
     var body: some View {
         Group {
             if model.historyEntries.isEmpty {
-                EmptyStateView(symbol: "clock.arrow.circlepath", title: "No history yet",
-                               message: "Every clean is recorded here, including practice runs.")
+                EmptyStateView(symbol: "clock.arrow.circlepath", title: "No history yet".tr,
+                               message: "Every clean is recorded here, including practice runs.".tr)
             } else {
                 List {
                     ForEach(model.historyEntries) { entry in
@@ -45,8 +45,8 @@ struct HistoryView: View {
                 Text(entry.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
             }
             HStack(spacing: Tokens.Space.m) {
-                metric(entry.dryRun ? "Would free" : "Actually freed", entry.freedPermanently)
-                metric(entry.dryRun ? "Would move to Trash" : "Moved to Trash", entry.movedToTrash)
+                metric(entry.dryRun ? "Would free".tr : "Actually freed".tr, entry.freedPermanently)
+                metric(entry.dryRun ? "Would move to Trash".tr : "Moved to Trash".tr, entry.movedToTrash)
                 if let change = entry.measuredFreeChange, !entry.dryRun { metric("Free space change", change) }
                 if entry.skippedCount > 0 {
                     Text("Skipped \(entry.skippedCount)").font(.caption).foregroundStyle(.secondary)
@@ -57,7 +57,7 @@ struct HistoryView: View {
 
     private func metric(_ title: String, _ bytes: Int64) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(title).font(.caption).foregroundStyle(.secondary)
+            Text(title.tr).font(.caption).foregroundStyle(.secondary)
             Text(ByteFormat.string(bytes)).monospacedDigit()
         }
     }
@@ -66,7 +66,7 @@ struct HistoryView: View {
         HStack {
             Image(systemName: item.mode == .permanent ? "trash.slash" : "trash")
                 .foregroundStyle(.secondary)
-                .help(item.mode == .permanent ? "Deleted for good" : "Moved to the Trash")
+                .help(item.mode == .permanent ? "Deleted for good".tr : "Moved to the Trash".tr)
             VStack(alignment: .leading) {
                 Text(item.title)
                 Text(item.originalPath).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)

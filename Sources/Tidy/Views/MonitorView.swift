@@ -15,7 +15,7 @@ struct MonitorView: View {
                 trendCard
                 growthCard(monitor)
                 VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                    header("bell.badge", .red, "Alerts", "Gentle notifications, never any action")
+                    header("bell.badge", .red, "Alerts".tr, "Gentle notifications, never any action".tr)
                     Toggle("Tell me when something needs attention", isOn: $b.settings.alertsEnabled)
                     Toggle("Show live memory and CPU in the menu bar", isOn: $b.settings.menuBarLiveStats)
                     Text("Alerts are only notifications, at most one per kind every 12 hours: memory pressure for about 10 minutes, free space dropping by 5 GB in a day, a hot Mac, no restart for 3 weeks. Tidy never quits apps or removes anything by itself.")
@@ -33,15 +33,15 @@ struct MonitorView: View {
         HStack(spacing: Tokens.Space.s) {
             IconTile(symbol: symbol, color: color, size: 34)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(Tokens.Font.title)
-                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+                Text(title.tr).font(Tokens.Font.title)
+                Text(subtitle.tr).font(.caption).foregroundStyle(.secondary)
             }
         }
     }
 
     private var trendCard: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.s) {
-            header("chart.line.uptrend.xyaxis", .green, "Free space over time", "Tidy writes down your free space once a day")
+            header("chart.line.uptrend.xyaxis", .green, "Free space over time".tr, "Tidy writes down your free space once a day".tr)
             if let now = model.disk {
                 HStack(alignment: .firstTextBaseline, spacing: 6) {
                     Text(ByteFormat.string(now.available)).font(.system(size: 34, weight: .bold, design: .rounded)).monospacedDigit()
@@ -66,8 +66,8 @@ struct MonitorView: View {
                     .font(.caption).foregroundStyle(.secondary)
             } else if let first = model.freeSpaceSamples.first, let last = model.freeSpaceSamples.last, first.day != last.day {
                 let delta = last.available - first.available
-                Label(delta >= 0 ? "Up \(ByteFormat.string(delta)) since \(first.day.formatted(date: .abbreviated, time: .omitted))"
-                      : "Down \(ByteFormat.string(-delta)) since \(first.day.formatted(date: .abbreviated, time: .omitted))",
+                Label(delta >= 0 ? String(localized: "Up \(ByteFormat.string(delta)) since \(first.day.formatted(date: .abbreviated, time: .omitted))")
+                      : String(localized: "Down \(ByteFormat.string(-delta)) since \(first.day.formatted(date: .abbreviated, time: .omitted))"),
                       systemImage: delta >= 0 ? "arrow.up.right.circle.fill" : "arrow.down.right.circle.fill")
                     .font(.callout).foregroundStyle(delta >= 0 ? Color.green : Color.orange)
             }
@@ -80,7 +80,7 @@ struct MonitorView: View {
         @Bindable var monitor = monitor
         return VStack(alignment: .leading, spacing: Tokens.Space.s) {
             HStack {
-                header("arrow.up.right.circle", .orange, "What is growing", "Folders that got bigger, found by comparing measurements")
+                header("arrow.up.right.circle", .orange, "What is growing".tr, "Folders that got bigger, found by comparing measurements".tr)
                 Spacer()
                 if monitor.measuring {
                     ProgressView().controlSize(.small)
@@ -119,8 +119,8 @@ struct MonitorView: View {
                 }
             } else if !monitor.measuring {
                 Text(monitor.snapshots.isEmpty
-                     ? "No measurement yet. Press Measure Now (it takes a minute or two). Measure again later, even today, to see what grew."
-                     : "One measurement saved. Press Measure Now again later, even today, and Tidy shows what changed. Tidy also measures once a day by itself.")
+                     ? "No measurement yet. Press Measure Now (it takes a minute or two). Measure again later, even today, to see what grew.".tr
+                     : "One measurement saved. Press Measure Now again later, even today, and Tidy shows what changed. Tidy also measures once a day by itself.".tr)
                     .foregroundStyle(.secondary)
             }
         }

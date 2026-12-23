@@ -29,7 +29,7 @@ struct DiskMapView: View {
             }
         }
         .confirmationDialog("Move \(map.selection.count) items to the Trash?", isPresented: $confirming) {
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { map.trashSelected(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { map.trashSelected(model: model) }
         } message: {
             Text(model.settings.dryRun ? "Practice mode is on, so nothing will move."
                  : "\(ByteFormat.string(map.selectedBytes)) goes to the Trash. Tidy refuses system files, source code, git projects, keys and Apple data, and tells you which it skipped.")
@@ -40,7 +40,7 @@ struct DiskMapView: View {
             if let r = map.lastResult {
                 let why = r.skipped.first.map { " First skipped: \($0.title) (\($0.reason))." } ?? ""
                 Text(r.dryRun ? "Practice run: \(r.entry.items.count) items would move."
-                     : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).\(why)")
+                     : String(localized: "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).\(why)"))
             }
         }
         .toolbar {

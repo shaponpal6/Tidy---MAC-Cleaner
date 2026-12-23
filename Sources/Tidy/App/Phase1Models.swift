@@ -76,11 +76,11 @@ enum DownloadFilter: String, CaseIterable, Identifiable {
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .all: "Everything"
-        case .clutter: "Likely clutter"
-        case .installers: "Installers"
-        case .old: "Older than 3 months"
-        case .folders: "Folders"
+        case .all: "Everything".tr
+        case .clutter: "Likely clutter".tr
+        case .installers: "Installers".tr
+        case .old: "Older than 3 months".tr
+        case .folders: "Folders".tr
         }
     }
 }
@@ -207,14 +207,14 @@ final class DevToolsModel {
             let result = await Task.detached(priority: .userInitiated) { () -> ToolPreview in
                 var p = ToolPreview()
                 guard ToolRunner.isAvailable(action.tool) else {
-                    p.available = false; p.note = "\(action.tool) is not installed on this Mac."; p.loaded = true; return p
+                    p.available = false; p.note = String(localized: "\(action.tool) is not installed on this Mac."); p.loaded = true; return p
                 }
                 if action.tool == "docker", !ToolRunner.dockerIsRunning() {
-                    p.available = false; p.note = "Docker is not running. Open Docker Desktop, then check again."; p.loaded = true; return p
+                    p.available = false; p.note = "Docker is not running. Open Docker Desktop, then check again.".tr; p.loaded = true; return p
                 }
                 let out = ToolRunner.run(action.tool, action.previewArguments, timeout: 120)
                 p.text = out.text; p.bytes = out.bytes; p.loaded = true
-                if !out.ok { p.available = false; p.note = "The preview failed. See the output below." }
+                if !out.ok { p.available = false; p.note = "The preview failed. See the output below.".tr }
                 return p
             }.value
             self?.previews[action.id] = result
@@ -224,7 +224,7 @@ final class DevToolsModel {
     func run(_ action: ToolAction, model: AppModel) {
         guard runningAction == nil else { return }
         if model.settings.dryRun {
-            actionMessage = "Practice mode is on, so “\(action.title)” was not run."
+            actionMessage = String(localized: "Practice mode is on, so “\(action.title)” was not run.")
             return
         }
         if CleanGate.isLocked { actionMessage = CleanGate.reason; return }
@@ -243,11 +243,11 @@ final class DevToolsModel {
                 let entry = HistoryEntry(date: Date(), origin: .devTools, dryRun: false, items: [record],
                                          freedPermanently: freed, movedToTrash: 0, measuredFreeChange: nil, skippedCount: 0)
                 try? await model.history.append(entry)
-                self.actionMessage = "Done. \(freed > 0 ? ByteFormat.string(freed) + " freed." : "Finished.")"
+                self.actionMessage = String(localized: "Done. \(freed > 0 ? ByteFormat.string(freed) + " freed." : "Finished.")")
                 self.previews[action.id] = nil
                 await model.loadHistory(); await model.refreshDisk()
             } else {
-                self.actionMessage = "The command failed: \(out.text.suffix(300))"
+                self.actionMessage = String(localized: "The command failed: \(out.text.suffix(300))")
             }
         }
     }
@@ -311,19 +311,19 @@ final class AdminModel {
         let chosen = selected
         guard !chosen.isEmpty || alsoPurge, !running else { return }
         if model.settings.dryRun {
-            message = "Practice mode is on, so nothing was removed. \(chosen.count) items would be removed after you approve with your password."
+            message = String(localized: "Practice mode is on, so nothing was removed. \(chosen.count) items would be removed after you approve with your password.")
             return
         }
         if CleanGate.isLocked { message = CleanGate.reason; return }
         let built: (script: String, ids: [String])
         do { built = try AdminScript.build(chosen, purge: alsoPurge) }
-        catch { message = "Tidy refused one item: \((error as? AdminViolation)?.description ?? error.localizedDescription). Scan again."; return }
+        catch { message = String(localized: "Tidy refused one item: \((error as? AdminViolation)?.description ?? error.localizedDescription). Scan again."); return }
         running = true
         let before = DiskInfo.read(volume: env.volume)
         let outcome = AdminRunner.run(script: built.script, ids: built.ids)
         running = false
-        if outcome.cancelled { message = "Cancelled. Nothing was removed."; return }
-        if let error = outcome.error { message = "macOS could not run it: \(error)"; return }
+        if outcome.cancelled { message = "Cancelled. Nothing was removed.".tr; return }
+        if let error = outcome.error { message = String(localized: "macOS could not run it: \(error)"); return }
         let done = chosen.filter { outcome.succeeded.contains($0.id) }
         let freed = done.reduce(Int64(0)) { $0 + $1.bytes }
         Task {
@@ -339,7 +339,7 @@ final class AdminModel {
                 try? await model.history.append(entry)
             }
             let failed = chosen.count - done.count
-            message = "Removed \(done.count) items (\(ByteFormat.string(freed)))." + (failed > 0 ? " \(failed) could not be removed (macOS protected or in use)." : "")
+            message = String(localized: "Removed \(done.count) items (\(ByteFormat.string(freed))).") + (failed > 0 ? String(localized: " \(failed) could not be removed (macOS protected or in use).") : "")
                 + (alsoPurge ? (outcome.succeeded.contains("purge") ? " Memory cache purged." : " Purge failed.") : "")
             items.removeAll { outcome.succeeded.contains($0.id) }
             selection = []
@@ -401,41 +401,41 @@ final class PerformanceModel {
     func quit(_ process: ProcessUsage) {
         guard let path = process.appPath,
               let app = NSWorkspace.shared.runningApplications.first(where: { $0.bundleURL?.path == path }) else {
-            message = "\(process.name) is not an app Tidy can ask to quit. Use Activity Monitor for background processes."
+            message = String(localized: "\(process.name) is not an app Tidy can ask to quit. Use Activity Monitor for background processes.")
             return
         }
         // A normal quit request: the app can still ask you to save.
         app.terminate()
-        message = "Asked \(process.name) to quit. If it has unsaved work it will ask you first."
+        message = String(localized: "Asked \(process.name) to quit. If it has unsaved work it will ask you first.")
     }
 
     func setStartup(_ item: StartupItem, enabled: Bool, model: AppModel) {
-        if model.settings.dryRun { message = "Practice mode is on, so nothing was changed."; return }
+        if model.settings.dryRun { message = "Practice mode is on, so nothing was changed.".tr; return }
         let env = self.env
         Task { [weak self] in
             let out = await Task.detached { StartupManager.setEnabled(item, enabled: enabled, env: env) }.value
             guard let self else { return }
             self.startup = await Task.detached { StartupManager.list(env: env) }.value
-            self.message = out.ok ? "\(item.label) is now \(enabled ? "on" : "off"). It takes full effect at the next login." : "macOS reported: \(out.text.isEmpty ? "no details" : out.text)"
+            self.message = out.ok ? String(localized: "\(item.label) is now \(enabled ? "on" : "off"). It takes full effect at the next login.") : String(localized: "macOS reported: \(out.text.isEmpty ? "no details" : out.text)")
         }
     }
 
     func run(_ action: MaintenanceAction, model: AppModel) {
         guard busy == nil else { return }
-        if model.settings.dryRun { message = "Practice mode is on, so “\(action.title)” was not run."; return }
+        if model.settings.dryRun { message = String(localized: "Practice mode is on, so “\(action.title)” was not run."); return }
         busy = action.id
         if action.needsAdmin {
             guard let script = MaintenanceRunner.adminScript(for: action) else { busy = nil; return }
             let outcome = AdminRunner.run(script: script, ids: [action.id])
             busy = nil
-            if outcome.cancelled { message = "Cancelled." }
-            else if let error = outcome.error { message = "macOS could not run it: \(error)" }
-            else { message = outcome.succeeded.contains(action.id) ? "Done: \(action.title)." : "It did not finish. macOS may have blocked it." }
+            if outcome.cancelled { message = "Cancelled.".tr }
+            else if let error = outcome.error { message = String(localized: "macOS could not run it: \(error)") }
+            else { message = outcome.succeeded.contains(action.id) ? String(localized: "Done: \(action.title).") : "It did not finish. macOS may have blocked it.".tr }
         } else {
             Task { [weak self] in
                 let out = await Task.detached { MaintenanceRunner.run(action) }.value
                 self?.busy = nil
-                self?.message = out.ok ? "Done: \(action.title)." : "It did not finish: \(out.text.suffix(200))"
+                self?.message = out.ok ? String(localized: "Done: \(action.title).") : String(localized: "It did not finish: \(out.text.suffix(200))")
             }
         }
     }
@@ -552,17 +552,17 @@ final class LicenseModel {
         do {
             let p = try store.activate(entry)
             state = .licensed(p); entry = ""; CleanGate.set(locked: false)
-            message = "Thank you, \(p.name). Tidy is activated."
+            message = String(localized: "Thank you, \(p.name). Tidy is activated.")
         } catch { message = (error as? LicenseError)?.description ?? error.localizedDescription }
     }
 
-    func deactivate() { store.deactivate(); refresh(); message = "License removed from this Mac." }
+    func deactivate() { store.deactivate(); refresh(); message = "License removed from this Mac.".tr }
 
     var summary: String {
         switch state {
-        case .licensed(let p): "Licensed to \(p.name) (\(p.email))" + (p.expires.map { ", until \($0.formatted(date: .abbreviated, time: .omitted))" } ?? "")
-        case .trial(let d): "Free trial: \(d) day\(d == 1 ? "" : "s") left"
-        case .trialEnded: "Free trial ended"
+        case .licensed(let p): String(localized: "Licensed to \(p.name) (\(p.email))") + (p.expires.map { String(localized: ", until \($0.formatted(date: .abbreviated, time: .omitted))") } ?? "")
+        case .trial(let d): String(localized: "Free trial: \(d) day\(plural(d)) left")
+        case .trialEnded: "Free trial ended".tr
         }
     }
 }

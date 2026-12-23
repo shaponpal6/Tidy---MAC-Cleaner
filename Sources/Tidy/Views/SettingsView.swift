@@ -124,9 +124,13 @@ struct SettingsView: View {
                 Toggle("Play a sound when a clean finishes", isOn: $model.settings.soundEnabled)
             }
 
-            Section("Guide") {
-                Picker("Guide language", selection: $model.settings.guideLanguage) {
+            Section("Language") {
+                Picker("Language", selection: $model.settings.guideLanguage) {
                     ForEach(GuideLanguage.allCases) { Text($0.displayName).tag($0) }
+                }
+                .onChange(of: model.settings.guideLanguage) { _, language in AppLanguage.apply(language) }
+                if model.settings.guideLanguage.rawValue != AppLanguage.current {
+                    Button("Restart Tidy to change the language") { AppLanguage.restart() }
                 }
             }
 

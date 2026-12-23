@@ -29,17 +29,17 @@ struct DashboardView: View {
 
     private var headline: String {
         let f = model.disk?.usedFraction ?? 0
-        if f > 0.9 { return "Your Mac is almost full" }
-        if f > 0.8 { return "Your Mac is getting full" }
-        return "Your Mac has plenty of room"
+        if f > 0.9 { return "Your Mac is almost full".tr }
+        if f > 0.8 { return "Your Mac is getting full".tr }
+        return "Your Mac has plenty of room".tr
     }
 
     private var subline: String {
         let f = model.disk?.usedFraction ?? 0
         if let report = model.report, report.safelyFreeable > 0 {
-            return "Tidy found \(ByteFormat.string(report.safelyFreeable)) you can safely remove."
+            return String(localized: "Tidy found \(ByteFormat.string(report.safelyFreeable)) you can safely remove.")
         }
-        return f > 0.8 ? "A quick scan shows what you can safely remove." : "Run a scan any time to keep it that way."
+        return f > 0.8 ? "A quick scan shows what you can safely remove.".tr : "Run a scan any time to keep it that way.".tr
     }
 
     private var hero: some View {
@@ -68,8 +68,8 @@ struct DashboardView: View {
                     }
                 }
                 HStack(spacing: Tokens.Space.s) {
-                    scanButton(.regular, title: "Quick Scan", symbol: "bolt.fill", tint: .blue)
-                    scanButton(.advanced, title: "Deep Scan", symbol: "sparkle.magnifyingglass", tint: .purple)
+                    scanButton(.regular, title: "Quick Scan".tr, symbol: "bolt.fill", tint: .blue)
+                    scanButton(.advanced, title: "Deep Scan".tr, symbol: "sparkle.magnifyingglass", tint: .purple)
                 }
                 .padding(.top, Tokens.Space.xxs)
                 Text("Quick: temporary files and logs. Deep: everything Tidy can find, you pick.")
@@ -90,7 +90,7 @@ struct DashboardView: View {
             model.selection = .smartScan
             if !model.isScanning { model.startScan(mode) }
         } label: {
-            Label(title, systemImage: symbol).font(.headline).padding(.horizontal, Tokens.Space.xs)
+            Label(title.tr, systemImage: symbol).font(.headline).padding(.horizontal, Tokens.Space.xs)
         }
         .buttonStyle(.borderedProminent).tint(tint).controlSize(.extraLarge)
         .disabled(model.isScanning)
@@ -104,12 +104,12 @@ struct DashboardView: View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
             Text("What would you like to do?").font(.title3.weight(.semibold))
             LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: Tokens.Space.s)], spacing: Tokens.Space.s) {
-                tile(.smartScan, "Clean junk files", "Temporary files, old logs and leftovers")
-                tile(.largeFiles, "Find big files", "See what is taking the most room")
-                tile(.apps, "Remove apps", "Uninstall apps completely, with their leftovers")
-                tile(.duplicates, "Find duplicates", "Copies of the same file")
-                tile(.downloads, "Tidy Downloads", "Old installers and files you forgot")
-                tile(.performance, "Speed up my Mac", "See what slows it down")
+                tile(.smartScan, "Clean junk files".tr, "Temporary files, old logs and leftovers".tr)
+                tile(.largeFiles, "Find big files".tr, "See what is taking the most room".tr)
+                tile(.apps, "Remove apps".tr, "Uninstall apps completely, with their leftovers".tr)
+                tile(.duplicates, "Find duplicates".tr, "Copies of the same file".tr)
+                tile(.downloads, "Tidy Downloads".tr, "Old installers and files you forgot".tr)
+                tile(.performance, "Speed up my Mac".tr, "See what slows it down".tr)
             }
         }
     }
@@ -149,7 +149,7 @@ struct DashboardView: View {
                     HStack(spacing: Tokens.Space.s) {
                         IconTile(symbol: slice.symbol, color: slice.color, size: 32)
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(slice.name).font(.callout).foregroundStyle(.secondary).lineLimit(1)
+                            Text(slice.name.tr).font(.callout).foregroundStyle(.secondary).lineLimit(1)
                                 .minimumScaleFactor(0.85)
                             Text(ByteFormat.string(slice.bytes)).font(.headline).monospacedDigit()
                         }

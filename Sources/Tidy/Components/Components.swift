@@ -148,8 +148,8 @@ struct QuickTile: View {
             HStack(spacing: Tokens.Space.s) {
                 IconTile(symbol: symbol, color: color, size: 44)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(title).font(.headline)
-                    Text(subtitle).font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
+                    Text(title.tr).font(.headline)
+                    Text(subtitle.tr).font(.caption).foregroundStyle(.secondary).lineLimit(2).multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 0)
             }
@@ -218,9 +218,9 @@ struct ExplanationView: View {
     let explanation: Explanation
     var body: some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Label(explanation.what, systemImage: "info.circle")
-            Label("If you remove it: " + explanation.ifDeleted, systemImage: "trash")
-            Label(explanation.recreation.displayText, systemImage: "arrow.triangle.2.circlepath")
+            Label(explanation.what.tr, systemImage: "info.circle")
+            Label("If you remove it:".tr + " " + explanation.ifDeleted.tr, systemImage: "trash")
+            Label(explanation.recreation.displayText.tr, systemImage: "arrow.triangle.2.circlepath")
         }
         .font(.callout)
         .foregroundStyle(.secondary)
@@ -268,14 +268,14 @@ struct EmptyStateView: View {
         VStack(spacing: Tokens.Space.m) {
             IconTile(symbol: symbol, color: color, size: 84)
             VStack(spacing: Tokens.Space.xs) {
-                Text(title).font(.system(size: 26, weight: .bold, design: .rounded))
-                Text(message).font(.title3).foregroundStyle(.secondary)
+                Text(title.tr).font(.system(size: 26, weight: .bold, design: .rounded))
+                Text(message.tr).font(.title3).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center).frame(maxWidth: 480)
                     .fixedSize(horizontal: false, vertical: true)
             }
             if let actionTitle, let action {
                 Button(action: action) {
-                    Label(actionTitle, systemImage: actionSymbol).font(.headline).padding(.horizontal, Tokens.Space.xs)
+                    Label(actionTitle.tr, systemImage: actionSymbol).font(.headline).padding(.horizontal, Tokens.Space.xs)
                 }
                 .buttonStyle(.borderedProminent).tint(color).controlSize(.extraLarge)
                 .padding(.top, Tokens.Space.xs)
@@ -298,7 +298,7 @@ struct SelectionBar<Actions: View>: View {
                 Text("Selected").font(.caption).foregroundStyle(.secondary)
                 RollingBytes(bytes: selectedBytes)
             }
-            Text("\(count) item\(count == 1 ? "" : "s")").foregroundStyle(.secondary).monospacedDigit()
+            Text("\(count) item\(plural(count))").foregroundStyle(.secondary).monospacedDigit()
             Spacer()
             actions()
         }

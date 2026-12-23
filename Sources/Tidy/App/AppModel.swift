@@ -9,21 +9,21 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .dashboard: "Overview"
-        case .smartScan: "Scan & Clean"
-        case .performance: "Speed"
-        case .monitor: "Trends"
-        case .largeFiles: "Big Files"
-        case .diskMap: "Storage Map"
-        case .appData: "Apps' Hidden Data"
-        case .downloads: "Downloads"
-        case .devTools: "Developer Extras"
-        case .admin: "System Files"
-        case .storageAudit: "Storage Report"
-        case .duplicates: "Duplicate Files"
-        case .apps: "Uninstall Apps"
-        case .guide: "Help"
-        case .history: "History"
-        case .settings: "Settings"
+        case .smartScan: "Scan & Clean".tr
+        case .performance: "Speed".tr
+        case .monitor: "Trends".tr
+        case .largeFiles: "Big Files".tr
+        case .diskMap: "Storage Map".tr
+        case .appData: "Apps' Hidden Data".tr
+        case .downloads: "Downloads".tr
+        case .devTools: "Developer Extras".tr
+        case .admin: "System Files".tr
+        case .storageAudit: "Storage Report".tr
+        case .duplicates: "Duplicate Files".tr
+        case .apps: "Uninstall Apps".tr
+        case .guide: "Help".tr
+        case .history: "History".tr
+        case .settings: "Settings".tr
         }
     }
 
@@ -78,7 +78,7 @@ enum ScanSort: String, CaseIterable, Identifiable {
     case size, name, age
     var id: String { rawValue }
     var title: String {
-        switch self { case .size: "Size"; case .name: "Name"; case .age: "Oldest first" }
+        switch self { case .size: "Size".tr; case .name: "Name".tr; case .age: "Oldest first".tr }
     }
 }
 
@@ -281,7 +281,7 @@ final class AppModel {
                     for url in urls where FileManager.default.fileExists(atPath: url.path) {
                         total += FileSizer.measure(url, ledger: ledger).bytes
                     }
-                    return UsageSlice(id: id, name: name, symbol: symbol, bytes: total, color: color)
+                    return UsageSlice(id: id, name: name.tr, symbol: symbol, bytes: total, color: color)
                 }
             }
             for await slice in group { slices.append(slice) }
@@ -297,7 +297,7 @@ final class AppModel {
         }
         if let disk {
             let known = slices.reduce(Int64(0)) { $0 + $1.bytes }
-            slices.append(UsageSlice(id: "system", name: "macOS & system files", symbol: "gearshape.2",
+            slices.append(UsageSlice(id: "system", name: "macOS & system files".tr, symbol: "gearshape.2",
                                      bytes: max(0, disk.used - known), color: .gray))
         }
         usage = slices.filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
@@ -410,7 +410,7 @@ final class AppModel {
                 let found = BackgroundProcesses.find(kind)
                 if !found.isEmpty { stopRequest = StopRequest(processes: found); return }
             }
-            errorMessage = "\(owner) is running in the background, and Tidy did not find a helper it can safely stop. Close it yourself (for a website server, press Ctrl+C in its Terminal window), then scan again."
+            errorMessage = String(localized: "\(owner) is running in the background, and Tidy did not find a helper it can safely stop. Close it yourself (for a website server, press Ctrl+C in its Terminal window), then scan again.")
             return
         }
         let names = Array(Set(apps.compactMap(\.localizedName))).sorted()
@@ -430,7 +430,7 @@ final class AppModel {
             }
             guard let self else { return }
             if apps.contains(where: { !$0.isTerminated }) {
-                self.errorMessage = "\(request.names.joined(separator: ", ")) did not quit yet. It may be waiting for you to save something."
+                self.errorMessage = String(localized: "\(request.names.joined(separator: ", ")) did not quit yet. It may be waiting for you to save something.")
             }
             self.phase = .idle
             self.startScan()
@@ -445,7 +445,7 @@ final class AppModel {
             try? await Task.sleep(for: .seconds(3))
             guard let self else { return }
             if stopped < request.processes.count {
-                self.errorMessage = "Some helpers could not be stopped."
+                self.errorMessage = "Some helpers could not be stopped.".tr
             }
             self.phase = .idle
             self.startScan()
@@ -470,8 +470,8 @@ final class AppModel {
             await self.loadHistory()
             await self.refreshDisk()
             self.errorMessage = failed == 0
-                ? "Put back \(items.count) item\(items.count == 1 ? "" : "s") from the Trash."
-                : "Put back \(items.count - failed). \(failed) could not be restored; look in the Trash."
+                ? String(localized: "Put back \(items.count) item\(plural(items.count)) from the Trash.")
+                : String(localized: "Put back \(items.count - failed). \(failed) could not be restored; look in the Trash.")
             self.lastResult = nil
             self.phase = .idle
             self.startScan()
@@ -549,7 +549,7 @@ final class AppModel {
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
         panel.prompt = "Use This Cache Folder"
-        panel.message = "Choose the cache folder for \(request.appName). \(request.hint)"
+        panel.message = String(localized: "Choose the cache folder for \(request.appName). \(request.hint)")
         guard panel.runModal() == .OK, let url = panel.url else { return }
         if let problem = Self.problemWithCacheFolder(url, env: env) {
             errorMessage = problem
@@ -561,14 +561,14 @@ final class AppModel {
     static func problemWithCacheFolder(_ url: URL, env: TidyEnvironment) -> String? {
         let path = url.standardizedFileURL
         if path.path == env.home.path || env.personalFolders.contains(where: { $0.path == path.path }) {
-            return "Choose the cache folder itself, not a whole personal folder."
+            return "Choose the cache folder itself, not a whole personal folder.".tr
         }
         let names = path.pathComponents.map { $0.lowercased() }
         if names.contains("projects") || names.contains(".git") {
-            return "That folder holds projects. Choose the Cache folder instead."
+            return "That folder holds projects. Choose the Cache folder instead.".tr
         }
         if !path.path.hasPrefix(env.home.path + "/") {
-            return "Choose a folder inside your home folder."
+            return "Choose a folder inside your home folder.".tr
         }
         return nil
     }

@@ -15,20 +15,20 @@ public enum AdminKind: String, Sendable, Codable {
     case libraryCaches, libraryLogs, softwareUpdates, systemLogs, snapshot
     public var title: String {
         switch self {
-        case .libraryCaches: "Shared temporary files"
-        case .libraryLogs: "Shared activity logs"
-        case .softwareUpdates: "Downloaded macOS updates"
-        case .systemLogs: "Old system logs"
-        case .snapshot: "Time Machine backup point"
+        case .libraryCaches: "Shared temporary files".tr
+        case .libraryLogs: "Shared activity logs".tr
+        case .softwareUpdates: "Downloaded macOS updates".tr
+        case .systemLogs: "Old system logs".tr
+        case .snapshot: "Time Machine backup point".tr
         }
     }
     public var advice: String {
         switch self {
-        case .libraryCaches: "Speed-up copies kept for all users. Apps rebuild them."
-        case .libraryLogs: "Activity records for all users. Only troubleshooting history is lost."
-        case .softwareUpdates: "Update files macOS already downloaded. It downloads them again if needed. Do not remove while an update is downloading."
-        case .systemLogs: "Compressed old records of what the system did."
-        case .snapshot: "A small local backup point. Removing it frees space, but you can no longer go back to that moment."
+        case .libraryCaches: "Speed-up copies kept for all users. Apps rebuild them.".tr
+        case .libraryLogs: "Activity records for all users. Only troubleshooting history is lost.".tr
+        case .softwareUpdates: "Update files macOS already downloaded. It downloads them again if needed. Do not remove while an update is downloading.".tr
+        case .systemLogs: "Compressed old records of what the system did.".tr
+        case .snapshot: "A small local backup point. Removing it frees space, but you can no longer go back to that moment.".tr
         }
     }
 }

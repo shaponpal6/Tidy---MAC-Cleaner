@@ -48,7 +48,7 @@ final class Scheduler {
         else { return }
         model.settings.lastReminder = Date()
         Notifier.post(title: Self.title(for: reason),
-                      body: "Open Tidy and press Scan to see what can go. Nothing is removed until you confirm.")
+                      body: "Open Tidy and press Scan to see what can go. Nothing is removed until you confirm.".tr)
     }
 
     private func warnIfLow(_ disk: DiskInfo) {
@@ -58,14 +58,14 @@ final class Scheduler {
         let last = UserDefaults.standard.object(forKey: lowSpaceWarningKey) as? Date ?? .distantPast
         guard Date().timeIntervalSince(last) > 12 * 3600 else { return }
         UserDefaults.standard.set(Date(), forKey: lowSpaceWarningKey)
-        Notifier.post(title: "Your Mac is low on space",
-                      body: "\(ByteFormat.string(disk.available)) free. Open Tidy to see what can go.")
+        Notifier.post(title: "Your Mac is low on space".tr,
+                      body: String(localized: "\(ByteFormat.string(disk.available)) free. Open Tidy to see what can go."))
     }
 
     static func title(for reason: ReminderPolicy.Reason) -> String {
         switch reason {
-        case .weekly: return "Time for a Tidy scan"
-        case .lowSpace: return "Free space is low"
+        case .weekly: return "Time for a Tidy scan".tr
+        case .lowSpace: return "Free space is low".tr
         }
     }
 }

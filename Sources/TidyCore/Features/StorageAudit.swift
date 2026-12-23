@@ -12,11 +12,11 @@ public enum AuditStatus: String, Sendable, CaseIterable, Identifiable, Hashable 
 
     public var displayName: String {
         switch self {
-        case .installed: "Installed app"
-        case .leftover: "Removed app"
-        case .apple: "macOS / Apple"
-        case .developer: "Developer tool"
-        case .other: "Other"
+        case .installed: "Installed app".tr
+        case .leftover: "Removed app".tr
+        case .apple: "macOS / Apple".tr
+        case .developer: "Developer tool".tr
+        case .other: "Other".tr
         }
     }
 

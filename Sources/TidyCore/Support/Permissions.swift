@@ -9,20 +9,20 @@ public enum TidyPermission: String, CaseIterable, Sendable, Identifiable {
 
     public var title: String {
         switch self {
-        case .fullDiskAccess: "Full Disk Access"
-        case .desktop: "Desktop folder"
-        case .documents: "Documents folder"
-        case .downloads: "Downloads folder"
+        case .fullDiskAccess: "Full Disk Access".tr
+        case .desktop: "Desktop folder".tr
+        case .documents: "Documents folder".tr
+        case .downloads: "Downloads folder".tr
         }
     }
 
     /// Why Tidy asks, in plain words.
     public var reason: String {
         switch self {
-        case .fullDiskAccess: "Lets Tidy measure Mail, Safari, app containers, the Trash and backups. Tidy still asks you before it removes anything."
-        case .desktop: "Needed to list large or duplicate files on your Desktop."
-        case .documents: "Needed to list large or duplicate files in Documents."
-        case .downloads: "Needed to list old installers and big downloads."
+        case .fullDiskAccess: "Lets Tidy measure Mail, Safari, app containers, the Trash and backups. Tidy still asks you before it removes anything.".tr
+        case .desktop: "Needed to list large or duplicate files on your Desktop.".tr
+        case .documents: "Needed to list large or duplicate files in Documents.".tr
+        case .downloads: "Needed to list old installers and big downloads.".tr
         }
     }
 

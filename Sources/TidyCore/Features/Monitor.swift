@@ -120,10 +120,10 @@ public enum MonitorAlert: String, Sendable, Equatable, CaseIterable {
 
     public var title: String {
         switch self {
-        case .memoryPressure: "Memory is under pressure"
-        case .diskDrop: "Free space is dropping fast"
-        case .hotMac: "Your Mac is running hot"
-        case .longUptime: "Time for a restart"
+        case .memoryPressure: "Memory is under pressure".tr
+        case .diskDrop: "Free space is dropping fast".tr
+        case .hotMac: "Your Mac is running hot".tr
+        case .longUptime: "Time for a restart".tr
         }
     }
 }

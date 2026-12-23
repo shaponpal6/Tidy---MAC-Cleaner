@@ -122,14 +122,14 @@ public enum PlainLanguage {
     /// Plain name for a ~/Library sub-folder.
     public static func location(_ library: String) -> String {
         switch library {
-        case "Application Support": "Saved app data"
-        case "Caches": "Temporary files"
-        case "Containers", "Group Containers": "App storage"
-        case "Logs": "Activity logs"
-        case "Developer": "Developer files"
-        case "WebKit", "HTTPStorages": "Website data"
-        case "Application Scripts": "App helpers"
-        case "Android": "Android files"
+        case "Application Support": "Saved app data".tr
+        case "Caches": "Temporary files".tr
+        case "Containers", "Group Containers".tr: "App storage".tr
+        case "Logs": "Activity logs".tr
+        case "Developer": "Developer files".tr
+        case "WebKit", "HTTPStorages".tr: "Website data".tr
+        case "Application Scripts": "App helpers".tr
+        case "Android": "Android files".tr
         default: library
         }
     }
@@ -150,22 +150,22 @@ extension JunkItem {
         case "projects.buildArtifacts":
             let parts = title.components(separatedBy: " · ")
             guard parts.count == 2 else { return title }
-            let what = PlainLanguage.folder(parts[1])?.title ?? parts[1]
+            let what = PlainLanguage.folder(parts[1])?.title.tr ?? parts[1]
             return "\(what) — \(parts[0])"
         case "leftovers.removedApps":
             let parts = title.components(separatedBy: " · ")
-            return parts.count == 2 ? "\(parts[0]) — \(parts[1].lowercased())" : title
+            return parts.count == 2 ? "\(parts[0]) — \(parts[1].lowercased().tr)" : title
         case "general.userCaches":
-            return PlainLanguage.appName(title) + " temporary files"
+            return String(localized: "\(PlainLanguage.appName(title)) temporary files")
         case "deep.caches":
             let parts = title.components(separatedBy: " · ")
-            return parts.count == 2 ? "\(PlainLanguage.appName(parts[0])) \(parts[1])" : title
+            return parts.count == 2 ? "\(PlainLanguage.appName(parts[0])) \(parts[1].tr)" : title
         case "appCaches.containers", "appCaches.electron":
             let parts = title.components(separatedBy: " · ")
-            return PlainLanguage.appName(parts[0]) + " temporary files"
+            return String(localized: "\(PlainLanguage.appName(parts[0])) temporary files")
         default:
-            if let e = PlainLanguage.entry(forRule: ruleID) { return e.title }
-            return PlainLanguage.tidySuffix(RuleCatalog.rule(id: ruleID)?.title ?? title)
+            if let e = PlainLanguage.entry(forRule: ruleID) { return e.title.tr }
+            return PlainLanguage.tidySuffix(RuleCatalog.rule(id: ruleID)?.title ?? title).tr
         }
     }
 
@@ -188,19 +188,19 @@ extension JunkItem {
     /// One short sentence saying what it is and what happens if it goes.
     public var plainDetail: String {
         if ruleID == "projects.buildArtifacts", let name = title.components(separatedBy: " · ").last,
-           let e = PlainLanguage.folder(name) { return e.why }
+           let e = PlainLanguage.folder(name) { return e.why.tr }
         if ruleID == "deep.caches", let kind = title.components(separatedBy: " · ").last {
             switch kind {
-            case "activity logs": return "Notes the app wrote about what it did. Safe to clear."
-            case "crash reports": return "Reports left after the app crashed. Not needed."
-            case "window restore data": return "Remembers open windows. The app starts fresh without it."
-            case "graphics cache": return "Pre-built graphics data. Rebuilt automatically."
-            case "extension downloads": return "Extension files downloaded again when needed."
-            case "scratch files": return "Temporary working files the app no longer needs."
-            default: return "Files the app made for speed. It makes them again when needed."
+            case "activity logs": return "Notes the app wrote about what it did. Safe to clear.".tr
+            case "crash reports": return "Reports left after the app crashed. Not needed.".tr
+            case "window restore data": return "Remembers open windows. The app starts fresh without it.".tr
+            case "graphics cache": return "Pre-built graphics data. Rebuilt automatically.".tr
+            case "extension downloads": return "Extension files downloaded again when needed.".tr
+            case "scratch files": return "Temporary working files the app no longer needs.".tr
+            default: return "Files the app made for speed. It makes them again when needed.".tr
             }
         }
-        if let e = PlainLanguage.entry(forRule: ruleID) { return e.why }
+        if let e = PlainLanguage.entry(forRule: ruleID) { return e.why.tr }
         return explanation.what
     }
 }
@@ -209,10 +209,10 @@ extension Tier {
     /// Wording for normal people.
     public var plainName: String {
         switch self {
-        case .safe: "Safe to remove"
-        case .review: "Check first"
-        case .guide: "Manual steps"
-        case .locked: "Protected"
+        case .safe: "Safe to remove".tr
+        case .review: "Check first".tr
+        case .guide: "Manual steps".tr
+        case .locked: "Protected".tr
         }
     }
 }

@@ -20,16 +20,16 @@ struct DuplicatesView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !dm.scanned {
-                EmptyStateView(symbol: "plus.square.on.square", title: "Find duplicate files",
+                EmptyStateView(symbol: "plus.square.on.square", title: "Find duplicate files".tr,
                                color: SidebarSection.duplicates.color,
-                               message: "Tidy compares what is inside your files, not their names, and always keeps one copy of each. The oldest copy is suggested to keep. Choose the folders above, then scan.",
-                               actionTitle: "Find Duplicates") {
+                               message: "Tidy compares what is inside your files, not their names, and always keeps one copy of each. The oldest copy is suggested to keep. Choose the folders above, then scan.".tr,
+                               actionTitle: "Find Duplicates".tr) {
                     dm.scan(minimumMB: model.settings.duplicateMinimumMB, exclusions: model.settings.exclusionURLs)
                 }
             } else if dm.groups.isEmpty {
-                EmptyStateView(symbol: "checkmark.seal.fill", title: "No duplicates found", color: .green,
-                               message: "Every file in these folders is unique. Nothing to clean up here.",
-                               actionTitle: "Scan Again", actionSymbol: "arrow.clockwise") {
+                EmptyStateView(symbol: "checkmark.seal.fill", title: "No duplicates found".tr, color: .green,
+                               message: "Every file in these folders is unique. Nothing to clean up here.".tr,
+                               actionTitle: "Scan Again".tr, actionSymbol: "arrow.clockwise") {
                     dm.scan(minimumMB: model.settings.duplicateMinimumMB, exclusions: model.settings.exclusionURLs)
                 }
             } else {
@@ -66,7 +66,7 @@ struct DuplicatesView: View {
             }
         }
         .confirmationDialog("Move \(dm.selection.count) copies to the Trash?", isPresented: $confirming) {
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { dm.trashSelected(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { dm.trashSelected(model: model) }
         } message: {
             Text("One copy of every file stays where it is. Tidy checks again that it still matches before moving anything.")
         }
@@ -78,7 +78,7 @@ struct DuplicatesView: View {
         } message: {
             if let r = dm.lastResult {
                 Text(r.dryRun ? "Practice run: \(r.entry.items.count) copies would move to the Trash."
-                              : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).")
+                              : String(localized: "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)."))
             }
         }
     }

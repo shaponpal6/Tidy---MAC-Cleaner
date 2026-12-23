@@ -7,15 +7,15 @@ public enum FileKind: String, CaseIterable, Codable, Sendable, Identifiable {
 
     public var displayName: String {
         switch self {
-        case .video: "Video"
-        case .audio: "Audio"
-        case .image: "Images"
-        case .archive: "Archives"
-        case .diskImage: "Disk images"
-        case .document: "Documents"
-        case .app: "Apps"
-        case .libraries: "Project libraries"
-        case .other: "Other"
+        case .video: "Video".tr
+        case .audio: "Audio".tr
+        case .image: "Images".tr
+        case .archive: "Archives".tr
+        case .diskImage: "Disk images".tr
+        case .document: "Documents".tr
+        case .app: "Apps".tr
+        case .libraries: "Project libraries".tr
+        case .other: "Other".tr
         }
     }
 
@@ -207,10 +207,10 @@ public enum AgeFilter: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
     public var displayName: String {
         switch self {
-        case .any: "Any age"
-        case .month: "Older than 1 month"
-        case .quarter: "Older than 3 months"
-        case .year: "Older than 1 year"
+        case .any: "Any age".tr
+        case .month: "Older than 1 month".tr
+        case .quarter: "Older than 3 months".tr
+        case .year: "Older than 1 year".tr
         }
     }
     public func accepts(_ date: Date?, now: Date = Date()) -> Bool {

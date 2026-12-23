@@ -11,7 +11,7 @@ enum SizeFilter: Int64, CaseIterable, Identifiable {
     case gb1 = 1_000_000_000
     var id: Int64 { rawValue }
     var title: String {
-        switch self { case .mb100: "100 MB+"; case .mb500: "500 MB+"; case .gb1: "1 GB+" }
+        switch self { case .mb100: "100 MB+".tr; case .mb500: "500 MB+".tr; case .gb1: "1 GB+".tr }
     }
 }
 
@@ -234,7 +234,7 @@ final class DuplicatesModel {
             // Never let the last unselected copy be selected.
             let unselected = group.files.filter { !selection.contains($0.url) }
             guard unselected.count > 1 else {
-                errorMessage = "At least one copy of every file is always kept."
+                errorMessage = "At least one copy of every file is always kept.".tr
                 return
             }
             selection.insert(file.url)

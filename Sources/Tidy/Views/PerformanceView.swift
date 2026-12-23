@@ -48,8 +48,8 @@ struct PerformanceView: View {
                       tint: (perf.snapshot?.memory?.pressureLevel ?? 1) >= 4 ? .red : (perf.snapshot?.memory?.pressureLevel ?? 1) == 2 ? .orange : .purple) {
                 if let m = perf.snapshot?.memory {
                     Text("\(ByteFormat.string(Int64(m.used))) of \(ByteFormat.string(Int64(m.total))) in use").font(.headline).monospacedDigit()
-                    Text(m.pressureLevel == 1 ? "Memory is healthy. A high number is normal: macOS keeps spare memory as a speed-up."
-                         : "Memory is under pressure. Closing the biggest apps below helps most.")
+                    Text(m.pressureLevel == 1 ? "Memory is healthy. A high number is normal: macOS keeps spare memory as a speed-up.".tr
+                         : "Memory is under pressure. Closing the biggest apps below helps most.".tr)
                         .font(.callout).foregroundStyle(.secondary)
                     Text("Compressed \(ByteFormat.string(Int64(m.compressed))) · Swap \(ByteFormat.string(Int64(m.swapUsed)))")
                         .font(.caption).foregroundStyle(.tertiary)
@@ -84,7 +84,7 @@ struct PerformanceView: View {
             }
             .frame(width: 104, height: 104)
             VStack(alignment: .leading, spacing: Tokens.Space.xxs) {
-                Text(title).font(Tokens.Font.title)
+                Text(title.tr).font(Tokens.Font.title)
                 content()
             }
             Spacer(minLength: 0)
@@ -97,8 +97,8 @@ struct PerformanceView: View {
         HStack(spacing: Tokens.Space.s) {
             IconTile(symbol: symbol, color: color, size: 32)
             VStack(alignment: .leading, spacing: 0) {
-                Text(title).font(Tokens.Font.title)
-                if let subtitle { Text(subtitle).font(.caption).foregroundStyle(.secondary) }
+                Text(title.tr).font(Tokens.Font.title)
+                if let subtitle { Text(subtitle.tr).font(.caption).foregroundStyle(.secondary) }
             }
         }
     }
@@ -106,7 +106,7 @@ struct PerformanceView: View {
     /// A real button with its own background, so it is always visible.
     private func pillButton(_ title: String, tint: Color = .red, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Text(title).font(.callout.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 5)
+            Text(title.tr).font(.callout.weight(.semibold)).padding(.horizontal, 12).padding(.vertical, 5)
                 .foregroundStyle(tint)
                 .background(Capsule().fill(tint.opacity(0.14)))
                 .overlay(Capsule().strokeBorder(tint.opacity(0.35)))
@@ -116,8 +116,8 @@ struct PerformanceView: View {
 
     private func processCard(_ title: String, _ list: [ProcessUsage], perf: PerformanceModel, byMemory: Bool) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            sectionHeader(byMemory ? "memorychip" : "cpu", byMemory ? .purple : .blue, title,
-                          byMemory ? "Close an app you are not using to free memory" : "Apps keeping the processor busy")
+            sectionHeader(byMemory ? "memorychip".tr : "cpu".tr, byMemory ? .purple : .blue, title,
+                          byMemory ? "Close an app you are not using to free memory".tr : "Apps keeping the processor busy".tr)
             ForEach(list) { p in
                 HStack(spacing: Tokens.Space.s) {
                     Text(p.name).lineLimit(1)
@@ -141,8 +141,8 @@ struct PerformanceView: View {
 
     private func startupCard(_ perf: PerformanceModel) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            sectionHeader("power", .green, "Apps that start with your Mac",
-                          "Switch off the ones you do not need. Nothing is deleted. Switch it back on any time.")
+            sectionHeader("power".tr, .green, "Apps that start with your Mac".tr,
+                          "Switch off the ones you do not need. Nothing is deleted. Switch it back on any time.".tr)
             ForEach(perf.startup) { item in
                 HStack {
                     VStack(alignment: .leading) {
@@ -169,13 +169,13 @@ struct PerformanceView: View {
 
     private func maintenanceCard(_ perf: PerformanceModel) -> some View {
         VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            sectionHeader("wrench.adjustable", .orange, "Fix a specific problem",
-                          "Use these only when you have the problem described. They do not speed up a healthy Mac.")
+            sectionHeader("wrench.adjustable", .orange, "Fix a specific problem".tr,
+                          "Use these only when you have the problem described. They do not speed up a healthy Mac.".tr)
             ForEach(MaintenanceAction.all) { a in
                 HStack {
                     VStack(alignment: .leading) {
-                        Text(a.title)
-                        Text(a.whenToUse).font(.caption).foregroundStyle(.secondary)
+                        Text(a.title.tr)
+                        Text(a.whenToUse.tr).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     if a.needsAdmin { Image(systemName: "lock.shield").foregroundStyle(.secondary).help("Needs your password") }

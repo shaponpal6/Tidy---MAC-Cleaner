@@ -16,10 +16,10 @@ struct DownloadsView: View {
             if dl.scanning {
                 ProgressView("Reading Downloads…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !dl.scanned {
-                EmptyStateView(symbol: "arrow.down.circle", title: "Tidy up Downloads",
+                EmptyStateView(symbol: "arrow.down.circle", title: "Tidy up Downloads".tr,
                                color: SidebarSection.downloads.color,
-                               message: "Shows everything in Downloads, with hints for repeated copies, zip files you already opened and old installers. You choose what goes to the Trash.",
-                               actionTitle: "Scan Downloads") { dl.scan(exclusions: model.settings.exclusionURLs) }
+                               message: "Shows everything in Downloads, with hints for repeated copies, zip files you already opened and old installers. You choose what goes to the Trash.".tr,
+                               actionTitle: "Scan Downloads".tr) { dl.scan(exclusions: model.settings.exclusionURLs) }
             } else {
                 HStack {
                     Picker("Show", selection: $bindable.filter) {
@@ -61,7 +61,7 @@ struct DownloadsView: View {
             }
         }
         .confirmationDialog("Move \(dl.selection.count) items to the Trash?", isPresented: $confirming) {
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { dl.trashSelected(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { dl.trashSelected(model: model) }
         } message: {
             Text(model.settings.dryRun ? "Practice mode is on, so nothing will move."
                  : "\(ByteFormat.string(dl.selectedBytes)) goes to the Trash. You can put it back from History or the Trash.")
@@ -71,7 +71,7 @@ struct DownloadsView: View {
         } message: {
             if let r = dl.lastResult {
                 Text(r.dryRun ? "Practice run: \(r.entry.items.count) items would move."
-                     : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count).")
+                     : String(localized: "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)."))
             }
         }
     }

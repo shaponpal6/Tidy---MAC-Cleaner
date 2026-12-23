@@ -17,11 +17,11 @@ public struct AppDataEntry: Identifiable, Sendable, Hashable {
 
     /// What the user should expect.
     public var advice: String {
-        if !isInstalled { return "No installed app matches this name. Often a leftover, but check first." }
+        if !isInstalled { return "No installed app matches this name. Often a leftover, but check first.".tr }
         switch location {
-        case "Caches", "Logs": return "Rebuilt automatically by the app."
-        case "Developer": return "Developer tool data. Rebuilt when needed."
-        default: return "Settings, accounts or downloaded data. Deleting this can reset the app."
+        case "Caches", "Logs".tr: return "Rebuilt automatically by the app.".tr
+        case "Developer": return "Developer tool data. Rebuilt when needed.".tr
+        default: return "Settings, accounts or downloaded data. Deleting this can reset the app.".tr
         }
     }
 }

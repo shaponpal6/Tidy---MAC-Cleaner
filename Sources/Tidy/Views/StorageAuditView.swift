@@ -21,10 +21,10 @@ struct StorageAuditView: View {
                 }
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !audit.scanned {
-                EmptyStateView(symbol: "list.bullet.rectangle.portrait", title: "See where space goes",
+                EmptyStateView(symbol: "list.bullet.rectangle.portrait", title: "See where space goes".tr,
                                color: SidebarSection.storageAudit.color,
-                               message: "Lists the data apps keep in your Library and hidden folders, with the app each belongs to. It only looks. Nothing is deleted here.",
-                               actionTitle: "Start Report") { audit.scan() }
+                               message: "Lists the data apps keep in your Library and hidden folders, with the app each belongs to. It only looks. Nothing is deleted here.".tr,
+                               actionTitle: "Start Report".tr) { audit.scan() }
             } else {
                 summary(audit)
                 filters(audit)

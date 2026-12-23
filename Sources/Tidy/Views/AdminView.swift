@@ -15,9 +15,9 @@ struct AdminView: View {
             if admin.scanning {
                 ProgressView("Looking in system folders…").frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !admin.scanned {
-                EmptyStateView(symbol: "lock.shield", title: "System files", color: SidebarSection.admin.color,
-                               message: "Shows temporary files and logs shared by every user of this Mac, old macOS updates and Time Machine backup points. Looking needs no password. Removing asks for your password or Touch ID each time. Apple's own files are never listed.",
-                               actionTitle: "Look at System Files") { admin.scan() }
+                EmptyStateView(symbol: "lock.shield", title: "System files".tr, color: SidebarSection.admin.color,
+                               message: "Shows temporary files and logs shared by every user of this Mac, old macOS updates and Time Machine backup points. Looking needs no password. Removing asks for your password or Touch ID each time. Apple's own files are never listed.".tr,
+                               actionTitle: "Look at System Files".tr) { admin.scan() }
             } else {
                 HStack {
                     Text("\(admin.items.count) items · \(ByteFormat.string(admin.totalBytes))").foregroundStyle(.secondary)
@@ -50,7 +50,7 @@ struct AdminView: View {
             ToolbarItem { Button("Rescan", systemImage: "arrow.clockwise") { admin.scan() }.disabled(admin.scanning) }
         }
         .confirmationDialog("Remove \(admin.selection.count) system items for good?", isPresented: $confirming) {
-            Button(model.settings.dryRun ? "Practice Run" : "Continue to Password", role: .destructive) { admin.run(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Continue to Password".tr, role: .destructive) { admin.run(model: model) }
         } message: {
             Text("These are deleted permanently, not moved to the Trash. macOS will ask for your password or Touch ID next.")
         }

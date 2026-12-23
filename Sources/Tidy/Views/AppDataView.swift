@@ -22,10 +22,10 @@ struct AppDataView: View {
                     Button("Cancel") { data.cancel() }
                 }.frame(maxWidth: .infinity, maxHeight: .infinity)
             } else if !data.scanned {
-                EmptyStateView(symbol: "externaldrive.badge.person.crop", title: "Find what apps are storing",
+                EmptyStateView(symbol: "externaldrive.badge.person.crop", title: "Find what apps are storing".tr,
                                color: SidebarSection.appData.color,
-                               message: "Shows apps that keep more than \(model.settings.appDataMinimumMB) MB of data on your Mac, even apps you deleted long ago. Everything goes to the Trash first, so you can undo it.",
-                               actionTitle: "Look for Hidden App Data") { data.scan(settings: model.settings) }
+                               message: String(localized: "Shows apps that keep more than \(model.settings.appDataMinimumMB) MB of data on your Mac, even apps you deleted long ago. Everything goes to the Trash first, so you can undo it."),
+                               actionTitle: "Look for Hidden App Data".tr) { data.scan(settings: model.settings) }
             } else {
                 HStack {
                     Text("\(data.entries.count) apps' data · \(ByteFormat.string(data.totalBytes))").foregroundStyle(.secondary)
@@ -63,7 +63,7 @@ struct AppDataView: View {
             }
         }
         .confirmationDialog("Move \(data.selection.count) folders to the Trash?", isPresented: $confirming) {
-            Button(model.settings.dryRun ? "Practice Run" : "Move to Trash", role: .destructive) { data.trashSelected(model: model) }
+            Button(model.settings.dryRun ? "Practice Run".tr : "Move to Trash".tr, role: .destructive) { data.trashSelected(model: model) }
         } message: {
             Text(model.settings.dryRun ? "Practice mode is on, so nothing will move."
                  : "\(ByteFormat.string(data.selectedBytes)) goes to the Trash. Quit the apps first. Apps may reset their settings or sign you out.")
@@ -73,7 +73,7 @@ struct AppDataView: View {
         } message: {
             if let r = data.lastResult {
                 Text(r.dryRun ? "Practice run: \(r.entry.items.count) folders would move."
-                     : "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)\(r.skipped.first.map { ": " + $0.reason } ?? "").")
+                     : String(localized: "Moved \(ByteFormat.string(r.movedToTrash)) to the Trash. Skipped \(r.skipped.count)\(r.skipped.first.map { ": " + $0.reason } ?? "")."))
             }
         }
     }

@@ -15,8 +15,8 @@ struct GuideView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.s) {
                 HStack {
-                    Text(lang == .bengali ? "এগুলো Tidy নিজে মোছে না। ধাপগুলো দেখে আপনি নিজে করতে পারেন।"
-                                          : "Tidy doesn't remove these by itself. Follow the steps if you want to.")
+                    Text(lang == .bengali ? "এগুলো Tidy নিজে মোছে না। ধাপগুলো দেখে আপনি নিজে করতে পারেন।".tr
+                                          : "Tidy doesn't remove these by itself. Follow the steps if you want to.".tr)
                         .foregroundStyle(.secondary)
                     Spacer()
                     Picker("Language", selection: $model.settings.guideLanguage) {

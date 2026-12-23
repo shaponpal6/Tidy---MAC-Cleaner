@@ -63,8 +63,8 @@ struct SmartScanView: View {
     }
 
     private var quitTitle: String {
-        guard let request = model.quitRequest else { return "Quit app?" }
-        return "Quit \(request.names.joined(separator: ", "))?"
+        guard let request = model.quitRequest else { return "Quit app?".tr }
+        return String(localized: "Quit \(request.names.joined(separator: ", "))?")
     }
 
     // MARK: Idle
@@ -77,13 +77,13 @@ struct SmartScanView: View {
                 .font(.title3).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 480)
             HStack(alignment: .top, spacing: Tokens.Space.m) {
                 modeCard(.regular, symbol: "bolt.fill", color: .blue,
-                         subtitle: "Quick and safe",
-                         points: ["Temporary files, logs and caches", "Safe items come ticked for you", "Takes under a minute"],
-                         button: "Start Quick Scan")
+                         subtitle: "Quick and safe".tr,
+                         points: ["Temporary files, logs and caches".tr, "Safe items come ticked for you".tr, "Takes under a minute".tr],
+                         button: "Start Quick Scan".tr)
                 modeCard(.advanced, symbol: "sparkle.magnifyingglass", color: .purple,
-                         subtitle: "Deep search",
-                         points: ["Finds every kind of app-made file", "Old build output and app leftovers", "Nothing ticked: you pick one by one"],
-                         button: "Start Deep Scan")
+                         subtitle: "Deep search".tr,
+                         points: ["Finds every kind of app-made file".tr, "Old build output and app leftovers".tr, "Nothing ticked: you pick one by one".tr],
+                         button: "Start Deep Scan".tr)
             }
             .padding(.top, Tokens.Space.xs)
         }
@@ -97,18 +97,18 @@ struct SmartScanView: View {
                 IconTile(symbol: symbol, color: color, size: 40)
                 VStack(alignment: .leading, spacing: 0) {
                     Text(mode.displayName).font(.title3.weight(.semibold))
-                    Text(subtitle).font(.callout).foregroundStyle(.secondary)
+                    Text(subtitle.tr).font(.callout).foregroundStyle(.secondary)
                 }
             }
             VStack(alignment: .leading, spacing: 6) {
                 ForEach(points, id: \.self) { p in
-                    Label(p, systemImage: "checkmark.circle.fill").font(.callout)
+                    Label(p.tr, systemImage: "checkmark.circle.fill").font(.callout)
                         .labelStyle(CheckLabelStyle(color: color))
                 }
             }
             Spacer(minLength: 0)
             Button { model.startScan(mode) } label: {
-                Text(button).font(.headline).frame(maxWidth: .infinity)
+                Text(button.tr).font(.headline).frame(maxWidth: .infinity)
             }
             .buttonStyle(.borderedProminent).tint(color).controlSize(.large)
         }
@@ -128,7 +128,7 @@ struct SmartScanView: View {
             }
             .frame(width: 160, height: 160)
             .padding(.top, Tokens.Space.l)
-            Text(model.currentRule.isEmpty ? "Getting ready…" : "Looking at: " + plainRuleName(model.currentRule)).font(.headline)
+            Text(model.currentRule.isEmpty ? "Getting ready…".tr : "Looking at: ".tr + plainRuleName(model.currentRule)).font(.headline)
             Text(model.currentPath)
                 .font(.caption2.monospaced()).foregroundStyle(.tertiary)
                 .lineLimit(1).truncationMode(.middle).frame(maxWidth: 520)
@@ -187,8 +187,8 @@ struct SmartScanView: View {
                 HStack(spacing: Tokens.Space.s) {
                     IconTile(symbol: "folder.fill", color: .gray, size: 28)
                     VStack(alignment: .leading, spacing: 1) {
-                        Text(place.title).font(.callout.weight(.medium))
-                        Text(place.advice).font(.caption).foregroundStyle(.secondary)
+                        Text(place.title.tr).font(.callout.weight(.medium))
+                        Text(place.advice.tr).font(.caption).foregroundStyle(.secondary)
                     }
                     Spacer()
                     SizePill(bytes: place.bytes)
@@ -365,7 +365,7 @@ private struct CategoryCard: View {
             IconTile(symbol: category.symbol, color: category.color, size: 44)
             VStack(alignment: .leading, spacing: 2) {
                 Text(category.displayName).font(.headline)
-                Text(items.isEmpty ? "Nothing found" : "\(items.count) thing\(items.count == 1 ? "" : "s") found")
+                Text(items.isEmpty ? "Nothing found" : "\(items.count) thing\(plural(items.count)) found")
                     .font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
@@ -493,9 +493,9 @@ private struct CategoryDetailView: View {
 
     private func sectionNote(_ tier: Tier) -> String {
         switch tier {
-        case .safe: model.settings.alwaysUseTrash ? "Ticked for you. Moved to the Trash. Apps rebuild these." : "Ticked for you. Apps rebuild these by themselves."
-        case .review: "Not ticked for you. Look at each one before you tick it."
-        default: "Tidy will not remove these."
+        case .safe: model.settings.alwaysUseTrash ? "Ticked for you. Moved to the Trash. Apps rebuild these.".tr : "Ticked for you. Apps rebuild these by themselves.".tr
+        case .review: "Not ticked for you. Look at each one before you tick it.".tr
+        default: "Tidy will not remove these.".tr
         }
     }
 
@@ -518,7 +518,7 @@ private struct CategoryDetailView: View {
                     Text(item.plainDetail).font(.caption).foregroundStyle(.secondary).lineLimit(2)
                     if let reason = item.blockedReason {
                         HStack(spacing: Tokens.Space.xs) {
-                            Label(reason, systemImage: "pause.circle").font(.caption).foregroundStyle(Tokens.Palette.review)
+                            Label(reason.tr, systemImage: "pause.circle").font(.caption).foregroundStyle(Tokens.Palette.review)
                             if let owner = item.blockedOwner {
                                 Button("Quit app…") { model.askToQuit(owner: owner) }
                                     .buttonStyle(.link).font(.caption)
@@ -582,7 +582,7 @@ private struct ConfirmCleanSheet: View {
         let trash = items.filter(toTrash)
         let review = items.filter { $0.tier == .review }
         VStack(alignment: .leading, spacing: Tokens.Space.m) {
-            Text(model.settings.dryRun ? "Practice run" : "Remove \(items.count) item\(items.count == 1 ? "" : "s")?").font(Tokens.Font.title)
+            Text(model.settings.dryRun ? "Practice run".tr : String(localized: "Remove \(items.count) item\(plural(items.count))?")).font(Tokens.Font.title)
             if model.settings.dryRun {
                 VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                     Text("Practice mode is on. Tidy will check every item and record what it would remove, but delete nothing.")
@@ -592,17 +592,17 @@ private struct ConfirmCleanSheet: View {
                 }
             }
             if !permanent.isEmpty {
-                row(symbol: "trash.slash", title: "Removed for good",
-                    detail: "\(permanent.count) things your apps rebuild by themselves.",
+                row(symbol: "trash.slash", title: "Removed for good".tr,
+                    detail: String(localized: "\(permanent.count) things your apps rebuild by themselves."),
                     bytes: permanent.reduce(0) { $0 + $1.allocatedSize })
             }
             if !trash.isEmpty {
-                row(symbol: "trash", title: "Moved to the Trash",
-                    detail: "\(trash.count) things. You can put them back from History or the Trash. The space comes back when you empty the Trash.",
+                row(symbol: "trash", title: "Moved to the Trash".tr,
+                    detail: String(localized: "\(trash.count) things. You can put them back from History or the Trash. The space comes back when you empty the Trash."),
                     bytes: trash.reduce(0) { $0 + $1.allocatedSize })
             }
             if !review.isEmpty {
-                DisclosureGroup("You also picked \(review.count) \"check first\" item\(review.count == 1 ? "" : "s")", isExpanded: $showReview) {
+                DisclosureGroup("You also picked \(review.count) \"check first\" item\(plural(review.count))", isExpanded: $showReview) {
                     ScrollView {
                         VStack(alignment: .leading, spacing: 4) {
                             ForEach(review) { item in
@@ -621,7 +621,7 @@ private struct ConfirmCleanSheet: View {
             HStack {
                 Spacer()
                 Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
-                Button(model.settings.dryRun ? "Run Practice" : "Remove Now") {
+                Button(model.settings.dryRun ? "Run Practice".tr : "Remove Now".tr) {
                     dismiss()
                     model.clean()
                 }
@@ -637,8 +637,8 @@ private struct ConfirmCleanSheet: View {
         HStack(alignment: .top, spacing: Tokens.Space.s) {
             Image(systemName: symbol).font(.title2).frame(width: 32)
             VStack(alignment: .leading) {
-                Text(title).font(.headline)
-                Text(detail).font(.callout).foregroundStyle(.secondary)
+                Text(title.tr).font(.headline)
+                Text(detail.tr).font(.callout).foregroundStyle(.secondary)
             }
             Spacer()
             Text(ByteFormat.string(bytes)).font(Tokens.Font.number)
