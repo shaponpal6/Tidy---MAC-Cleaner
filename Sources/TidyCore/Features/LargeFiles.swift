@@ -97,7 +97,7 @@ public struct LargeFileScanner: Sendable {
         var visited = 0
         for root in roots() {
             guard let enumerator = FileManager.default.enumerator(
-                at: root, includingPropertiesForKeys: keys,
+                at: root, includingPropertiesForKeys: [],
                 options: [.skipsPackageDescendants], errorHandler: { _, _ in true }) else { continue }
             while let url = enumerator.nextObject() as? URL {
                 visited += 1
@@ -133,6 +133,9 @@ public struct LargeFileScanner: Sendable {
                     continue   // iCloud-only: not on this disk, and must not download
                 }
                 guard (info.st_mode & S_IFMT) == S_IFREG else { continue }
+                // Cheap test first: reading the file's details is the slow part.
+                // (Compressed files report few blocks and are never this big on disk.)
+                guard Int64(info.st_blocks) * 512 >= minimumBytes else { continue }
                 let values = try? url.resourceValues(forKeys: Set(keys))
                 let allocated = Int64(values?.totalFileAllocatedSize ?? values?.fileAllocatedSize ?? Int(info.st_blocks) * 512)
                 guard allocated >= minimumBytes else { continue }

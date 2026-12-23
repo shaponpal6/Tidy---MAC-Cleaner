@@ -183,6 +183,8 @@ final class AppModel {
     var scanSort: ScanSort = .size
     /// App the user asked to quit (shown in a confirmation first).
     var quitRequest: QuitRequest?
+    /// Background helpers the user may stop (shown in a confirmation first).
+    var stopRequest: StopRequest?
     private var scanTask: Task<Void, Never>?
     private var lastPathUpdate = Date.distantPast
 
@@ -404,14 +406,11 @@ final class AppModel {
     func askToQuit(owner: String) {
         let apps = runningApps(for: owner)
         guard !apps.isEmpty else {
-            let lower = owner.lowercased()
-            if lower.contains("java") || lower.contains("gradle") {
-                errorMessage = "Java is running in the background, usually Android Studio or the Gradle helper. Close Android Studio, or open Terminal and run:  ./gradlew --stop   (inside your Android project). Then scan again and these files can be picked."
-            } else if lower.contains("node") {
-                errorMessage = "Node is running in the background, usually a website you are building. Stop it (press Ctrl+C in its Terminal window), then scan again."
-            } else {
-                errorMessage = "\(owner) is running in the background and is not a normal window, so Tidy cannot close it for you. Close it yourself, then scan again."
+            if let kind = BackgroundKind(owner: owner) {
+                let found = BackgroundProcesses.find(kind)
+                if !found.isEmpty { stopRequest = StopRequest(processes: found); return }
             }
+            errorMessage = "\(owner) is running in the background, and Tidy did not find a helper it can safely stop. Close it yourself (for a website server, press Ctrl+C in its Terminal window), then scan again."
             return
         }
         let names = Array(Set(apps.compactMap(\.localizedName))).sorted()
@@ -433,6 +432,47 @@ final class AppModel {
             if apps.contains(where: { !$0.isTerminated }) {
                 self.errorMessage = "\(request.names.joined(separator: ", ")) did not quit yet. It may be waiting for you to save something."
             }
+            self.phase = .idle
+            self.startScan()
+        }
+    }
+
+    /// Runs only after the user confirmed the list, then scans again.
+    func confirmStop(_ request: StopRequest) {
+        stopRequest = nil
+        let stopped = BackgroundProcesses.stop(request.processes)
+        Task { [weak self] in
+            try? await Task.sleep(for: .seconds(3))
+            guard let self else { return }
+            if stopped < request.processes.count {
+                self.errorMessage = "Some helpers could not be stopped."
+            }
+            self.phase = .idle
+            self.startScan()
+        }
+    }
+
+    /// Puts back what the last clean moved to the Trash.
+    var undoableItems: [HistoryItem] {
+        guard let result = lastResult, !result.dryRun else { return [] }
+        return result.entry.items.filter { $0.trashPath != nil }
+    }
+
+    func undoLastClean() {
+        guard let entry = lastResult?.entry else { return }
+        let items = undoableItems
+        Task { [weak self] in
+            var failed = 0
+            for item in items {
+                do { try await self?.history.restore(entryID: entry.id, itemID: item.id) } catch { failed += 1 }
+            }
+            guard let self else { return }
+            await self.loadHistory()
+            await self.refreshDisk()
+            self.errorMessage = failed == 0
+                ? "Put back \(items.count) item\(items.count == 1 ? "" : "s") from the Trash."
+                : "Put back \(items.count - failed). \(failed) could not be restored; look in the Trash."
+            self.lastResult = nil
             self.phase = .idle
             self.startScan()
         }
@@ -556,4 +596,10 @@ struct QuitRequest: Identifiable, Equatable {
     let owner: String
     let names: [String]
     let bytes: Int64
+}
+
+/// "Stop these helpers?" — confirmed by the user before anything stops.
+struct StopRequest: Identifiable {
+    let id = UUID()
+    let processes: [BackgroundProcess]
 }

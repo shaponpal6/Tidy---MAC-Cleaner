@@ -38,6 +38,16 @@ struct SmartScanView: View {
             }
         }
         .sheet(isPresented: $confirming) { ConfirmCleanSheet() }
+        .confirmationDialog("Stop these background helpers?",
+                            isPresented: Binding(get: { model.stopRequest != nil }, set: { if !$0 { model.stopRequest = nil } }),
+                            presenting: model.stopRequest) { request in
+            Button("Stop \(request.processes.count) and Scan Again", role: .destructive) { model.confirmStop(request) }
+            Button("Cancel", role: .cancel) { model.stopRequest = nil }
+        } message: { request in
+            Text(request.processes.prefix(8).map { "• \($0.title)\($0.folder.isEmpty || $0.folder == "/" ? "" : " in \($0.folder)")" }.joined(separator: "\n")
+                 + (request.processes.count > 8 ? "\n…and \(request.processes.count - 8) more" : "")
+                 + "\n\nA build or website that is running now will stop. You can start it again any time.")
+        }
         .confirmationDialog(quitTitle, isPresented: Binding(get: { model.quitRequest != nil },
                                                           set: { if !$0 { model.quitRequest = nil } }),
                             presenting: model.quitRequest) { request in
@@ -326,6 +336,9 @@ struct SmartScanView: View {
                 }
                 HStack {
                     Button("View History") { model.selection = .history }
+                    if !model.undoableItems.isEmpty {
+                        Button("Undo (Put Back \(model.undoableItems.count))", systemImage: "arrow.uturn.backward") { model.undoLastClean() }
+                    }
                     Button("Start Over") { model.resetScan() }
                     Button("Back to Results", systemImage: "chevron.left") { model.backToResults() }
                         .buttonStyle(.borderedProminent)
@@ -426,7 +439,13 @@ private struct CategoryDetailView: View {
                     let rows = items.filter { $0.tier == tier }
                     if !rows.isEmpty {
                         Section {
-                            ForEach(rows) { row($0) }
+                            ForEach(groups(rows)) { group in
+                                if group.items.count == 1 {
+                                    row(group.items[0])
+                                } else {
+                                    groupRow(group)
+                                }
+                            }
                         } header: {
                             HStack { TierBadge(tier: tier); Text(sectionNote(tier)).foregroundStyle(.secondary) }
                         }
@@ -434,6 +453,41 @@ private struct CategoryDetailView: View {
                 }
             }
             .listStyle(.inset)
+        }
+    }
+
+    /// Rows with the same plain name are shown as one row that opens.
+    private func groups(_ rows: [JunkItem]) -> [ItemGroup] {
+        var order: [String] = []
+        var found: [String: [JunkItem]] = [:]
+        for item in rows {
+            if found[item.plainTitle] == nil { order.append(item.plainTitle) }
+            found[item.plainTitle, default: []].append(item)
+        }
+        return order.map { ItemGroup(id: $0, items: found[$0] ?? []) }
+    }
+
+    private func groupRow(_ group: ItemGroup) -> some View {
+        let cleanable = group.items.filter(\.isCleanable).map(\.id)
+        let all = !cleanable.isEmpty && cleanable.allSatisfy { model.selectedIDs.contains($0) }
+        return DisclosureGroup {
+            ForEach(group.items) { row($0) }
+        } label: {
+            HStack(spacing: Tokens.Space.s) {
+                Toggle("", isOn: Binding(get: { all }, set: { on in
+                    if on { model.selectedIDs.formUnion(cleanable) } else { model.selectedIDs.subtract(cleanable) }
+                }))
+                .toggleStyle(.checkbox).labelsHidden().disabled(cleanable.isEmpty)
+                .accessibilityLabel("Select all \(group.id)")
+                IconTile(symbol: category.symbol, color: category.color, size: 32)
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(group.id).font(.body.weight(.medium))
+                    Text("\(group.items.count) places · \(group.items.filter { model.selectedIDs.contains($0.id) }.count) ticked")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+                Spacer()
+                SizePill(bytes: group.items.reduce(0) { $0 + $1.allocatedSize })
+            }
         }
     }
 
@@ -502,6 +556,11 @@ private struct CategoryDetailView: View {
             Button("Copy Path") { Finder.copy(item.url.path) }
         }
     }
+}
+
+private struct ItemGroup: Identifiable {
+    let id: String
+    let items: [JunkItem]
 }
 
 // MARK: - Confirm sheet
