@@ -208,6 +208,9 @@ struct SettingsView: View {
             Section("Files") {
                 Button("Show History Log") { Finder.reveal(model.env.historyFile) }
                 Button("Show Settings Folder") { Finder.reveal(model.env.supportDirectory) }
+                Button("Save Problem Report…") { ProblemReport.save(env: model.env) }
+                Text("The report holds file names from your clean history. Read it before you send it to anyone.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

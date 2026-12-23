@@ -65,15 +65,15 @@ public struct Cleaner: Sendable {
             func skip(_ reason: String) {
                 skipped.append(SkippedItem(title: item.title, path: item.url.path, reason: reason))
             }
-            if Task.isCancelled { skip("Cancelled"); continue }
+            if Task.isCancelled { skip("Cancelled".tr); continue }
             if CleanGate.isLocked && !settings.dryRun { skip(CleanGate.reason); continue }
             // Hard rules that no caller can override.
             // Tidy never cleans on its own: a scheduled origin removes nothing.
-            if origin == .scheduled { skip("Tidy never cleans automatically"); continue }
+            if origin == .scheduled { skip("Tidy never cleans automatically".tr); continue }
             guard item.tier == .safe || item.tier == .review else { skip(PathViolation.tierNotAllowed.description); continue }
             if let reason = item.blockedReason { skip(reason); continue }
-            guard settings.enabledCategories.contains(item.category) else { skip("Category is turned off"); continue }
-            guard let rule = rules.first(where: { $0.id == item.ruleID }) else { skip("Unknown rule"); continue }
+            guard settings.enabledCategories.contains(item.category) else { skip("Category is turned off".tr); continue }
+            guard let rule = rules.first(where: { $0.id == item.ruleID }) else { skip("Unknown rule".tr); continue }
 
             // Re-validate right before deleting (safety rule 5), against this
             // item's own rule only, never the union of every rule's folders.
@@ -86,7 +86,7 @@ public struct Cleaner: Sendable {
             } catch {
                 skip((error as? PathViolation)?.description ?? error.localizedDescription); continue
             }
-            guard rule.stillMatches(target, ctx: ctx) else { skip("No longer matches its rule"); continue }
+            guard rule.stillMatches(target, ctx: ctx) else { skip("No longer matches its rule".tr); continue }
             let newest = rule.needsFreshAgeCheck ? FileSizer.measure(target).newestModification : item.newestModification
             if let reason = rule.blockReason(for: target, newestModification: newest, ctx: ctx) { skip(reason); continue }
 
@@ -151,7 +151,7 @@ public struct Cleaner: Sendable {
         for (index, file) in files.enumerated() {
             progress(index, files.count, file.title)
             func skip(_ reason: String) { skipped.append(SkippedItem(title: file.title, path: file.url.path, reason: reason)) }
-            if Task.isCancelled { skip("Cancelled"); continue }
+            if Task.isCancelled { skip("Cancelled".tr); continue }
             if CleanGate.isLocked && !settings.dryRun { skip(CleanGate.reason); continue }
             let target: URL
             do {
@@ -159,7 +159,7 @@ public struct Cleaner: Sendable {
             } catch {
                 skip((error as? PathViolation)?.description ?? error.localizedDescription); continue
             }
-            if open.anyOpen(at: target) { skip("The file is open"); continue }
+            if open.anyOpen(at: target) { skip("The file is open".tr); continue }
             if let reason = extraCheck(target) { skip(reason); continue }
             var record = HistoryItem(title: file.title, originalPath: target.path, trashPath: nil,
                                      mode: .trash, bytes: file.bytes, category: nil)

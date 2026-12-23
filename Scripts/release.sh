@@ -1,7 +1,8 @@
 #!/bin/bash
 # Builds a distributable Tidy.dmg.
 #
-#   Scripts/release.sh --dmg-only     unsigned DMG, to check the packaging (no Apple account needed)
+#   Scripts/release.sh --dmg-only     DMG without Apple notarization (no Apple account needed)
+#                                     add TIDY_UNIVERSAL=1 so it also runs on Intel Macs
 #   Scripts/release.sh                Developer ID sign + notarize + staple (needs the two variables below)
 #
 # Needs, for a real release:
@@ -25,7 +26,7 @@ if [[ "$MODE" != "--dmg-only" ]]; then
     codesign --force --deep --options runtime --timestamp --sign "$TIDY_DEVELOPER_ID" "$APP"
     codesign --verify --strict --verbose=2 "$APP"
 else
-    [[ -d "$APP" ]] || bash Scripts/build.sh release
+    bash Scripts/build.sh release
 fi
 
 echo "==> Making $DMG"
@@ -37,7 +38,8 @@ hdiutil create -volname "Tidy" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev
 rm -rf "$STAGE"
 
 if [[ "$MODE" == "--dmg-only" ]]; then
-    echo "Done (unsigned, not notarized): $DMG"
+    echo "Done (not notarized): $DMG"
+    shasum -a 256 "$DMG"
     exit 0
 fi
 

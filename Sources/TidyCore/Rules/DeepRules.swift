@@ -106,9 +106,9 @@ public struct ContainerCachesRule: JunkRule {
     }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if runningOwner(of: url, ctx: ctx) != nil { return "The app that owns this is running" }
-        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
-        if let newest = newestModification, ctx.now.timeIntervalSince(newest) < 600 { return "In use right now" }
+        if runningOwner(of: url, ctx: ctx) != nil { return "The app that owns this is running".tr }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open".tr }
+        if let newest = newestModification, ctx.now.timeIntervalSince(newest) < 600 { return "In use right now".tr }
         return nil
     }
 
@@ -194,9 +194,9 @@ public struct ElectronCachesRule: JunkRule {
     }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if let app = blockingApp(for: url, ctx: ctx) { return "\(app) is running" }
-        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
-        if let newest = newestModification, ctx.now.timeIntervalSince(newest) < 600 { return "In use right now" }
+        if let app = blockingApp(for: url, ctx: ctx) { return String(localized: "\(app) is running") }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open".tr }
+        if let newest = newestModification, ctx.now.timeIntervalSince(newest) < 600 { return "In use right now".tr }
         return nil
     }
 
@@ -258,9 +258,9 @@ public struct LeftoversRule: JunkRule {
     public var needsFreshAgeCheck: Bool { true }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open".tr }
         if let newest = newestModification, ctx.now.timeIntervalSince(newest) < LeftoversRule.idleDays * 86_400 {
-            return "Used in the last \(Int(LeftoversRule.idleDays)) days, so the app may still be around"
+            return String(localized: "Used in the last \(Int(LeftoversRule.idleDays)) days, so the app may still be around")
         }
         return nil
     }
@@ -347,8 +347,8 @@ public struct IOSBackupsRule: JunkRule {
     }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if ctx.openFiles.anyOpen(at: url) { return "A backup is in progress" }
-        if let newest = newestModification, ctx.now.timeIntervalSince(newest) < 3_600 { return "A backup is in progress" }
+        if ctx.openFiles.anyOpen(at: url) { return "A backup is in progress".tr }
+        if let newest = newestModification, ctx.now.timeIntervalSince(newest) < 3_600 { return "A backup is in progress".tr }
         return nil
     }
 

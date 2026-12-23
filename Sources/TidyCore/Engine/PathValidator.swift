@@ -53,20 +53,20 @@ public enum PathViolation: Error, Equatable, Sendable, CustomStringConvertible {
 
     public var description: String {
         switch self {
-        case .emptyPath: "Empty path"
-        case .notAbsolute: "Path is not absolute"
-        case .rootPath: "Refusing a top-level folder"
-        case .parentTraversal: "Path contains '..' or '.'"
-        case .symlinkEscape: "A symlink in the path leads outside the allowed folders"
-        case .outsideAllowlist: "Outside the folders Tidy may clean"
-        case .personalFolder: "Inside a personal folder the cleaner may not enter"
-        case .locked(let why): "Locked: \(why)"
-        case .insidePackage(let name): "Inside the package \(name)"
-        case .excludedByUser: "On your exclusion list"
-        case .historyLog: "Tidy's own history log is never deleted"
-        case .missing: "No longer exists"
-        case .identityChanged: "Changed since the scan"
-        case .tierNotAllowed: "This tier is never deleted"
+        case .emptyPath: "Empty path".tr
+        case .notAbsolute: "Path is not absolute".tr
+        case .rootPath: "Refusing a top-level folder".tr
+        case .parentTraversal: "Path contains '..' or '.'".tr
+        case .symlinkEscape: "A symlink in the path leads outside the allowed folders".tr
+        case .outsideAllowlist: "Outside the folders Tidy may clean".tr
+        case .personalFolder: "Inside a personal folder the cleaner may not enter".tr
+        case .locked(let why): String(localized: "Locked: \(why)")
+        case .insidePackage(let name): String(localized: "Inside the package \(name)")
+        case .excludedByUser: "On your exclusion list".tr
+        case .historyLog: "Tidy's own history log is never deleted".tr
+        case .missing: "No longer exists".tr
+        case .identityChanged: "Changed since the scan".tr
+        case .tierNotAllowed: "This tier is never deleted".tr
         }
     }
 }

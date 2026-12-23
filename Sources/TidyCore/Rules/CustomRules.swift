@@ -61,11 +61,11 @@ public struct GeneralCachesRule: JunkRule {
     }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if ctx.processes.ownsCacheFolder(named: url.lastPathComponent) { return "The app that owns this is running" }
-        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
+        if ctx.processes.ownsCacheFolder(named: url.lastPathComponent) { return "The app that owns this is running".tr }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open".tr }
         // Written to in the last 10 minutes: likely in use by a background tool.
         if let newest = newestModification, ctx.now.timeIntervalSince(newest) < 600 {
-            return "In use right now"
+            return "In use right now".tr
         }
         return nil
     }
@@ -157,8 +157,8 @@ public struct UnavailableSimulatorsRule: JunkRule {
     }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if let owner = OwnerCheck.runningOwner(owners, in: ctx.processes) { return "\(owner) is running" }
-        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
+        if let owner = OwnerCheck.runningOwner(owners, in: ctx.processes) { return String(localized: "\(owner) is running") }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open".tr }
         return nil
     }
 
@@ -318,13 +318,13 @@ public struct ProjectArtifactsRule: JunkRule {
     public var needsFreshAgeCheck: Bool { true }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open".tr }
         // The project's own files, not the packages, decide if it is idle.
         let project = url.deletingLastPathComponent()
         let idleDays = Double(ctx.settings.projectIdleDays)
         if idleDays > 0, let touched = ProjectArtifactsRule.projectLastTouched(project),
            ctx.now.timeIntervalSince(touched) < idleDays * 86_400 {
-            return "Project changed in the last \(Int(idleDays)) days"
+            return String(localized: "Project changed in the last \(Int(idleDays)) days")
         }
         return nil
     }

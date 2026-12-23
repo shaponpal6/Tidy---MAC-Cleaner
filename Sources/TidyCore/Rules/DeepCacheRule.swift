@@ -150,13 +150,13 @@ public struct DeepCacheRule: JunkRule {
     }
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
-        if let app = blockingApp(for: url, ctx: ctx) { return "\(app) is running" }
-        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
+        if let app = blockingApp(for: url, ctx: ctx) { return String(localized: "\(app) is running") }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open".tr }
         if let newest = newestModification {
             let age = ctx.now.timeIntervalSince(newest)
-            if age < 600 { return "In use right now" }
+            if age < 600 { return "In use right now".tr }
             if DeepCacheRule.kind(of: url.lastPathComponent) == "scratch files", age < 86_400 {
-                return "Changed today; wait a day"
+                return "Changed today; wait a day".tr
             }
         }
         return nil

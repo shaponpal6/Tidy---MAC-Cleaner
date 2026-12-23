@@ -126,9 +126,9 @@ public enum Recreation: String, Codable, Sendable {
 
     public var displayText: String {
         switch self {
-        case .automatically: "Recreated automatically"
-        case .onNextUse: "Recreated or re-downloaded when needed"
-        case .never: "Not recreated"
+        case .automatically: "Recreated automatically".tr
+        case .onNextUse: "Recreated or re-downloaded when needed".tr
+        case .never: "Not recreated".tr
         }
     }
 }

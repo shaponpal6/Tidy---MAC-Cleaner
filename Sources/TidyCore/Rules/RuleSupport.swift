@@ -357,14 +357,14 @@ public struct PathRule: JunkRule {
 
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
         if let owner = OwnerCheck.runningOwner(owners, in: ctx.processes) {
-            return "\(OwnerCheck.displayName(owner)) is running"
+            return String(localized: "\(OwnerCheck.displayName(owner)) is running")
         }
         if blockIfFolderOwnerRunning && ctx.processes.ownsCacheFolder(named: url.lastPathComponent) {
-            return "The app that owns this is running"
+            return "The app that owns this is running".tr
         }
-        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
+        if ctx.openFiles.anyOpen(at: url) { return "A file inside is open".tr }
         if minimumAge > 0, let newest = newestModification, ctx.now.timeIntervalSince(newest) < minimumAge {
-            return "Changed too recently (\(AgeText.short(minimumAge)) minimum)"
+            return String(localized: "Changed too recently (\(AgeText.short(minimumAge)) minimum)")
         }
         return nil
     }

@@ -19,9 +19,9 @@ public enum LicenseError: Error, Equatable, CustomStringConvertible {
     case malformed, badSignature, expired
     public var description: String {
         switch self {
-        case .malformed: "This does not look like a Tidy license key."
-        case .badSignature: "This license key is not valid."
-        case .expired: "This license has expired."
+        case .malformed: "This does not look like a Tidy license key.".tr
+        case .badSignature: "This license key is not valid.".tr
+        case .expired: "This license has expired.".tr
         }
     }
 }
@@ -79,8 +79,14 @@ public struct LicenseStore: Sendable {
     let keyFile: URL
     let trialFile: URL
     let publicKey: Curve25519.Signing.PublicKey?
+    /// A second copy of the trial start in the app's preferences, so removing
+    /// Tidy's folder alone does not start a new trial. nil in sandboxes.
+    let preferencesSuite: String?
+    static let trialKey = "trialStarted"
 
-    public init(env: TidyEnvironment, publicKeyBase64: String = LicenseStore.publicKeyBase64) {
+    public init(env: TidyEnvironment, publicKeyBase64: String = LicenseStore.publicKeyBase64,
+                preferencesSuite: String? = nil) {
+        self.preferencesSuite = preferencesSuite ?? (env.isLive ? "app.tidy.state" : nil)
         keyFile = env.supportDirectory.appendingPathComponent("license.txt")
         trialFile = env.supportDirectory.appendingPathComponent("trial-start.txt")
         publicKey = Data(base64Encoded: publicKeyBase64).flatMap { try? Curve25519.Signing.PublicKey(rawRepresentation: $0) }
@@ -109,12 +115,22 @@ public struct LicenseStore: Sendable {
     public func deactivate() { try? FileManager.default.removeItem(at: keyFile) }
 
     /// The first run starts the trial. This is a courtesy trial, not strong
-    /// protection: someone who deletes the file gets a new one.
+    /// protection: a determined person can still reset it. The earliest of the
+    /// two saved dates counts.
     func trialStart(now: Date) -> Date {
-        if let s = try? String(contentsOf: trialFile, encoding: .utf8), let t = ISO8601DateFormatter().date(from: s.trimmingCharacters(in: .whitespacesAndNewlines)) { return t }
-        try? FileManager.default.createDirectory(at: trialFile.deletingLastPathComponent(), withIntermediateDirectories: true)
-        try? ISO8601DateFormatter().string(from: now).write(to: trialFile, atomically: true, encoding: .utf8)
-        return now
+        let format = ISO8601DateFormatter()
+        let fromFile = (try? String(contentsOf: trialFile, encoding: .utf8))
+            .flatMap { format.date(from: $0.trimmingCharacters(in: .whitespacesAndNewlines)) }
+        let preferences = preferencesSuite.flatMap { UserDefaults(suiteName: $0) }
+        let fromPreferences = preferences?.string(forKey: Self.trialKey).flatMap { format.date(from: $0) }
+        let start = [fromFile, fromPreferences].compactMap { $0 }.min() ?? now
+        let text = format.string(from: start)
+        if fromFile != start {
+            try? FileManager.default.createDirectory(at: trialFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try? text.write(to: trialFile, atomically: true, encoding: .utf8)
+        }
+        if fromPreferences != start { preferences?.set(text, forKey: Self.trialKey) }
+        return start
     }
 }
 
