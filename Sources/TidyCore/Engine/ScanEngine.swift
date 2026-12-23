@@ -14,7 +14,7 @@ public enum ScanEvent: Sendable {
 public enum ScanMode: String, Codable, Sendable, CaseIterable, Identifiable {
     case regular, advanced
     public var id: String { rawValue }
-    public var displayName: String { self == .regular ? "Regular Scan" : "Advanced Scan" }
+    public var displayName: String { self == .regular ? "Quick Scan" : "Deep Scan" }
 
     /// Categories that only an Advanced Scan looks at.
     static let advancedOnlyCategories: Set<CategoryID> = [.projects, .leftovers, .iosDevices]

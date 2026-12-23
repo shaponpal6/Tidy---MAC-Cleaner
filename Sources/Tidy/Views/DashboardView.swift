@@ -67,16 +67,13 @@ struct DashboardView: View {
                             .foregroundStyle(Tokens.Palette.review).font(.callout.weight(.medium))
                     }
                 }
-                Button {
-                    model.selection = .smartScan
-                    if !model.isScanning { model.startScan() }
-                } label: {
-                    Label(model.report == nil ? "Find Junk to Remove" : "Scan Again", systemImage: "sparkles")
-                        .font(.headline).padding(.horizontal, Tokens.Space.xs)
+                HStack(spacing: Tokens.Space.s) {
+                    scanButton(.regular, title: "Quick Scan", symbol: "bolt.fill", tint: .blue)
+                    scanButton(.advanced, title: "Deep Scan", symbol: "sparkle.magnifyingglass", tint: .purple)
                 }
-                .buttonStyle(.borderedProminent).controlSize(.extraLarge)
-                .disabled(model.isScanning)
                 .padding(.top, Tokens.Space.xxs)
+                Text("Quick: temporary files and logs. Deep: everything Tidy can find, you pick.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
         }
@@ -85,7 +82,18 @@ struct DashboardView: View {
             LinearGradient(colors: [ringTint.opacity(0.16), ringTint.opacity(0.04)], startPoint: .topLeading, endPoint: .bottomTrailing),
             in: RoundedRectangle(cornerRadius: 24, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(ringTint.opacity(0.18), lineWidth: 1))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
+    }
+
+    private func scanButton(_ mode: ScanMode, title: String, symbol: String, tint: Color) -> some View {
+        Button {
+            model.selection = .smartScan
+            if !model.isScanning { model.startScan(mode) }
+        } label: {
+            Label(title, systemImage: symbol).font(.headline).padding(.horizontal, Tokens.Space.xs)
+        }
+        .buttonStyle(.borderedProminent).tint(tint).controlSize(.extraLarge)
+        .disabled(model.isScanning)
     }
 
     private var ringTint: Color {

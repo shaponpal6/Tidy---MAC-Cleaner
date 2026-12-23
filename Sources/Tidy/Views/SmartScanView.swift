@@ -30,8 +30,8 @@ struct SmartScanView: View {
                     Button("Cancel", systemImage: "xmark") { model.cancelScan() }
                 } else {
                     Menu("Scan Again", systemImage: "arrow.clockwise") {
-                        Button("Regular Scan") { model.startScan(.regular) }
-                        Button("Advanced Scan") { model.startScan(.advanced) }
+                        Button("Quick Scan") { model.startScan(.regular) }
+                        Button("Deep Scan") { model.startScan(.advanced) }
                     }
                     .disabled(model.phase == .cleaning)
                 }
@@ -69,11 +69,11 @@ struct SmartScanView: View {
                 modeCard(.regular, symbol: "bolt.fill", color: .blue,
                          subtitle: "Quick and safe",
                          points: ["Temporary files, logs and caches", "Safe items come ticked for you", "Takes under a minute"],
-                         button: "Start Regular Scan")
+                         button: "Start Quick Scan")
                 modeCard(.advanced, symbol: "sparkle.magnifyingglass", color: .purple,
                          subtitle: "Deep search",
                          points: ["Finds every kind of app-made file", "Old build output and app leftovers", "Nothing ticked: you pick one by one"],
-                         button: "Start Advanced Scan")
+                         button: "Start Deep Scan")
             }
             .padding(.top, Tokens.Space.xs)
         }
@@ -143,6 +143,7 @@ struct SmartScanView: View {
                         blockedApps
                         folderRequests
                         categoryGrid(interactive: true)
+                        if model.scanMode == .advanced { restOfDisk }
                         unreadable
                     }
                     .padding(Tokens.Space.m)
@@ -158,6 +159,35 @@ struct SmartScanView: View {
                     .keyboardShortcut(.return, modifiers: .command)
             }
         }
+    }
+
+    /// Where the remaining space is: shown, explained, never removed here.
+    private var restOfDisk: some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            HStack {
+                Text("Where the rest of your space is").font(.headline)
+                if model.measuringBigPlaces {
+                    ProgressView().controlSize(.small)
+                    Text("Measuring…").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Text("Tidy does not remove these by itself, because they can hold your own work. Each one says how to free it.")
+                .font(.caption).foregroundStyle(.secondary)
+            ForEach(model.bigPlaces) { place in
+                HStack(spacing: Tokens.Space.s) {
+                    IconTile(symbol: "folder.fill", color: .gray, size: 28)
+                    VStack(alignment: .leading, spacing: 1) {
+                        Text(place.title).font(.callout.weight(.medium))
+                        Text(place.advice).font(.caption).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    SizePill(bytes: place.bytes)
+                    Button("Show") { Finder.reveal(place.url) }.controlSize(.small)
+                }
+                Divider().opacity(0.5)
+            }
+        }
+        .tidyCard()
     }
 
     private var summaryHeader: some View {
@@ -296,7 +326,9 @@ struct SmartScanView: View {
                 }
                 HStack {
                     Button("View History") { model.selection = .history }
-                    Button("Done") { model.resetScan() }.buttonStyle(.borderedProminent)
+                    Button("Start Over") { model.resetScan() }
+                    Button("Back to Results", systemImage: "chevron.left") { model.backToResults() }
+                        .buttonStyle(.borderedProminent)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -387,6 +419,8 @@ private struct CategoryDetailView: View {
             }
             .padding(.horizontal, Tokens.Space.s)
             .matchedGeometryEffect(id: category, in: namespace, isSource: true)
+            SelectAllBar(ids: items.filter(\.isCleanable).map(\.id), selection: $model.selectedIDs)
+                .padding(.top, Tokens.Space.xs)
             List {
                 ForEach([Tier.safe, .review, .locked], id: \.self) { tier in
                     let rows = items.filter { $0.tier == tier }

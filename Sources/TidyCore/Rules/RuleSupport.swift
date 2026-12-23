@@ -278,6 +278,8 @@ public struct PathRule: JunkRule {
     /// Matches bigger than this become Review (large download-style caches).
     public var reviewAbove: Int64?
     public var filesOnly = false
+    /// Only listed by a Deep Scan.
+    public var advancedOnly = false
     public var allowsPersonalFolder = false
     public var forbiddenComponents: [String] = []
     public var deletionOverride: DeletionMode?

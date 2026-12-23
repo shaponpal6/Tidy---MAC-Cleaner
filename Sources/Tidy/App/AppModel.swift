@@ -9,7 +9,7 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
     var title: String {
         switch self {
         case .dashboard: "Overview"
-        case .smartScan: "Smart Clean"
+        case .smartScan: "Scan & Clean"
         case .performance: "Speed"
         case .monitor: "Trends"
         case .largeFiles: "Big Files"
@@ -103,7 +103,48 @@ final class AppModel {
         didSet { if settings != oldValue { settingsStore.save(settings) } }
     }
 
-    var selection: SidebarSection = .dashboard
+    var selection: SidebarSection = .dashboard {
+        didSet { if selection != oldValue && !goingBack { backStack.append(oldValue); if backStack.count > 30 { backStack.removeFirst() } } }
+    }
+    private(set) var backStack: [SidebarSection] = []
+    private var goingBack = false
+
+    /// Back goes one step up inside the page first, then to the page before.
+    var canGoBack: Bool {
+        switch selection {
+        case .smartScan where phase == .done || (phase == .results && openCategory != nil): true
+        case .diskMap where diskMap.path.count > 1: true
+        default: !backStack.isEmpty
+        }
+    }
+
+    func goBack() {
+        if selection == .smartScan && phase == .done { backToResults() }
+        else if selection == .smartScan && phase == .results && openCategory != nil { openCategory = nil }
+        else if selection == .diskMap && diskMap.path.count > 1 { diskMap.go(to: diskMap.path.count - 2) }
+        else if let previous = backStack.popLast() {
+            goingBack = true
+            selection = previous
+            goingBack = false
+        }
+    }
+
+    /// Returns from the "done" screen to the list, without scanning again.
+    /// Removed things leave the list; a practice run leaves it as it was.
+    func backToResults() {
+        guard phase == .done, var current = report else { resetScan(); return }
+        if let result = lastResult, !result.dryRun {
+            let gone = Set(result.entry.items.map { $0.originalPath.lowercased() })
+            current.items.removeAll {
+                gone.contains($0.url.path.lowercased()) || !FileManager.default.fileExists(atPath: $0.url.path)
+            }
+        }
+        report = current
+        liveItems = current.items
+        selectedIDs.formIntersection(current.items.map(\.id))
+        lastResult = nil
+        phase = .results
+    }
     var disk: DiskInfo?
     var freeSpaceSamples: [FreeSpaceSample] = []
     var usage: [UsageSlice] = []
@@ -115,6 +156,20 @@ final class AppModel {
     var phase: ScanPhase = .idle
     /// Regular or Advanced. Rescans (after quitting an app) keep the mode.
     var scanMode: ScanMode = .regular
+    /// Large folders a Deep Scan does not remove, so no space is unexplained.
+    var bigPlaces: [BigPlace] = []
+    var measuringBigPlaces = false
+
+    func loadBigPlaces() {
+        guard !measuringBigPlaces else { return }
+        measuringBigPlaces = true
+        let env = self.env
+        Task { [weak self] in
+            let found = await Task.detached(priority: .utility) { BigPlaces.measure(env: env) }.value
+            self?.bigPlaces = found
+            self?.measuringBigPlaces = false
+        }
+    }
     var currentRule = ""
     var currentPath = ""
     var liveItems: [JunkItem] = []
@@ -278,6 +333,7 @@ final class AppModel {
                 // Advanced: nothing is ticked; you pick one by one.
                 self.selectedIDs = mode == .advanced ? [] : Set(result.items.filter { $0.tier == .safe && $0.isCleanable }.map(\.id))
                 self.phase = .results
+                if mode == .advanced { self.loadBigPlaces() } else { self.bigPlaces = [] }
             } catch {
                 guard let self else { return }
                 self.phase = self.report == nil ? .idle : .results

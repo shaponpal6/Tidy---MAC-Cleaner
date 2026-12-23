@@ -16,7 +16,7 @@ public enum CleanOrigin: String, Codable, Sendable {
 
     public var displayName: String {
         switch self {
-        case .smartScan: "Smart Scan"
+        case .smartScan: "Quick / Deep Scan"
         case .scheduled: "Automatic clean (old version)"
         case .largeFiles: "Large Files"
         case .duplicates: "Duplicates"

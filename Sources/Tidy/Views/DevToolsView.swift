@@ -69,7 +69,10 @@ struct DevToolsView: View {
             if dev.versions.isEmpty {
                 Text("No Android building tools found.").foregroundStyle(.secondary)
             } else {
-                Table(dev.versions, selection: $b.versionSelection) {
+                SelectAllBar(ids: dev.versions.filter { !$0.isNewest }.map(\.url), selection: $b.versionSelection)
+                Table(dev.versions) {
+                    TableColumn("") { (v: DevVersion) in RowCheck(id: v.url, selection: $b.versionSelection, label: v.version) }
+                        .width(24)
                     TableColumn("Component") { (v: DevVersion) in
                         VStack(alignment: .leading) {
                             Text("\(v.group) \(v.version)")
@@ -141,7 +144,12 @@ struct DevToolsView: View {
             if dev.strays.isEmpty {
                 Text("Nothing out of place.").foregroundStyle(.secondary)
             } else {
-                Table(dev.strays, selection: $b.straySelection) {
+                SelectAllBar(ids: dev.strays.filter(\.canTrash).map(\.url), selection: $b.straySelection)
+                Table(dev.strays) {
+                    TableColumn("") { (s: StrayItem) in
+                        RowCheck(id: s.url, selection: $b.straySelection, label: s.url.lastPathComponent).disabled(!s.canTrash)
+                    }
+                    .width(24)
                     TableColumn("Item") { (s: StrayItem) in
                         VStack(alignment: .leading) {
                             Label(s.url.path, systemImage: s.isFolder ? "folder" : "doc").lineLimit(1).truncationMode(.middle)
@@ -150,9 +158,6 @@ struct DevToolsView: View {
                         }
                     }
                     TableColumn("Size") { Text(ByteFormat.string($0.bytes)).monospacedDigit() }.width(90)
-                }
-                .contextMenu(forSelectionType: URL.self) { urls in
-                    if let url = urls.first { Button("Show in Finder") { Finder.reveal(url) } }
                 }
                 .frame(height: min(360, CGFloat(dev.strays.count) * 52 + 40))
                 HStack {

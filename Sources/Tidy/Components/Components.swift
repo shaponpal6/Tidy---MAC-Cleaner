@@ -375,3 +375,36 @@ private extension View {
         }
     }
 }
+
+/// The tick box at the left of a list row.
+struct RowCheck<ID: Hashable>: View {
+    let id: ID
+    @Binding var selection: Set<ID>
+    let label: String
+    var body: some View {
+        Toggle("", isOn: Binding(get: { selection.contains(id) },
+                                 set: { on in if on { selection.insert(id) } else { selection.remove(id) } }))
+            .toggleStyle(.checkbox).labelsHidden()
+            .accessibilityLabel("Select \(label)")
+    }
+}
+
+/// "Select all" above a list. Ticks what is shown, so filters narrow it.
+struct SelectAllBar<ID: Hashable>: View {
+    let ids: [ID]
+    @Binding var selection: Set<ID>
+    var body: some View {
+        let chosen = ids.filter { selection.contains($0) }.count
+        HStack(spacing: Tokens.Space.s) {
+            Button("Select All (\(ids.count))", systemImage: "checkmark.square") { selection.formUnion(ids) }
+                .disabled(ids.isEmpty || chosen == ids.count)
+            Button("Clear", systemImage: "square") { selection.removeAll() }
+                .disabled(selection.isEmpty)
+            Text(selection.isEmpty ? "Tick the boxes on the left" : "\(selection.count) selected")
+                .font(.callout).foregroundStyle(.secondary).monospacedDigit()
+            Spacer()
+        }
+        .controlSize(.small)
+        .padding(.horizontal, Tokens.Space.s).padding(.bottom, Tokens.Space.xs)
+    }
+}

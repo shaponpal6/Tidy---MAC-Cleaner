@@ -110,7 +110,7 @@ struct StorageAuditView: View {
     }
 
     private var hint: some View {
-        Label("This page never deletes. Leftovers of removed apps can be cleaned from Smart Scan or Apps, after you check and confirm them.",
+        Label("This page never deletes. Leftovers of removed apps can be cleaned from Deep Scan or Apps, after you check and confirm them.",
               systemImage: "info.circle")
             .font(.caption).foregroundStyle(.secondary)
             .frame(maxWidth: .infinity, alignment: .leading)

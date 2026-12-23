@@ -28,9 +28,9 @@ struct TidyApp: App {
         .windowToolbarStyle(.unified)
         .commands {
             CommandMenu("Scan") {
-                Button("Start Smart Scan") {
+                Button("Start Quick Scan") {
                     model.selection = .smartScan
-                    if !model.isScanning { model.startScan() }
+                    if !model.isScanning { model.startScan(.regular) }
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 Button("Cancel Scan") { model.cancelScan() }

@@ -7,6 +7,7 @@ struct DiskMapView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var hovered: URL?
     @State private var confirming = false
+    @State private var highlighted: URL?
 
     var body: some View {
         let map = model.diskMap
@@ -107,8 +108,11 @@ struct DiskMapView: View {
 
     private func list(_ map: DiskMapModel) -> some View {
         @Bindable var map = map
-        return List(map.nodes, selection: $map.selection) { node in
+        return VStack(alignment: .leading, spacing: 0) {
+        SelectAllBar(ids: map.nodes.map(\.url), selection: $map.selection).padding(.top, Tokens.Space.xs)
+        List(map.nodes, selection: $highlighted) { node in
             HStack {
+                RowCheck(id: node.url, selection: $map.selection, label: node.name)
                 Image(systemName: node.canOpen ? "folder" : (node.isPackage ? "shippingbox" : "doc"))
                     .foregroundStyle(.secondary)
                 Text(node.name).lineLimit(1)
@@ -124,5 +128,6 @@ struct DiskMapView: View {
             }
         }
         .listStyle(.inset)
+        }
     }
 }

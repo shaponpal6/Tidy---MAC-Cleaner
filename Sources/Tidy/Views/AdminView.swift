@@ -24,7 +24,10 @@ struct AdminView: View {
                     Spacer()
                     Toggle("Also free purgeable memory cache (purge)", isOn: $b.alsoPurge)
                 }.padding(Tokens.Space.s)
-                Table(admin.items, selection: $b.selection) {
+                SelectAllBar(ids: admin.items.map(\.id), selection: $b.selection)
+                Table(admin.items) {
+                    TableColumn("") { (i: AdminItem) in RowCheck(id: i.id, selection: $b.selection, label: i.name) }
+                        .width(24)
                     TableColumn("Item") { (i: AdminItem) in
                         VStack(alignment: .leading) {
                             Text(i.name).lineLimit(1)

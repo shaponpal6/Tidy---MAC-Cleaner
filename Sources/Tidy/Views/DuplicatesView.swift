@@ -33,6 +33,13 @@ struct DuplicatesView: View {
                     dm.scan(minimumMB: model.settings.duplicateMinimumMB, exclusions: model.settings.exclusionURLs)
                 }
             } else {
+                HStack(spacing: Tokens.Space.s) {
+                    Button("Select All Extra Copies", systemImage: "checkmark.square") { dm.selectAllButKeepers() }
+                    Button("Clear", systemImage: "square") { dm.selection = [] }.disabled(dm.selection.isEmpty)
+                    Text("One copy of each file is always kept").font(.callout).foregroundStyle(.secondary)
+                    Spacer()
+                }
+                .controlSize(.small).padding(.horizontal, Tokens.Space.s).padding(.bottom, Tokens.Space.xs)
                 List {
                     ForEach(dm.groups) { group in
                         Section {

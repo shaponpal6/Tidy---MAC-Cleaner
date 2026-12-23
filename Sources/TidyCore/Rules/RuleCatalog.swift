@@ -5,7 +5,7 @@ import Foundation
 /// anything a more specific rule already listed.
 public enum RuleCatalog {
     public static var all: [any JunkRule] {
-        general + browsers + xcode + iosDevices + androidJS + devTools + video + photoAudio + mail + appCaches
+        general + browsers + xcode + iosDevices + androidJS + devTools + video + photoAudio + mail + appCaches + deepDownloads
             + [LeftoversRule(), ContainerCachesRule(), ElectronCachesRule(), ProjectArtifactsRule(), GeneralCachesRule(), DeepCacheRule()]
     }
 
@@ -278,6 +278,27 @@ public enum RuleCatalog {
     }
 
     // MARK: Android & JS
+
+    /// Deep Scan only: big downloads that come back by themselves when needed.
+    static var deepDownloads: [any JunkRule] {
+        var claude = PathRule(
+            id: "deep.claudeVM", category: .appCaches, title: "Claude virtual computer", tier: .review,
+            explanation: Explanation(
+                what: "The virtual computer the Claude app downloads for Cowork.",
+                ifDeleted: "Downloaded again when you next use it. Files saved only inside it are lost.",
+                recreation: .onNextUse),
+            patterns: ["~/Library/Application Support/Claude/vm_bundles/*"])
+        claude.owners = ["claude"]
+        claude.advancedOnly = true
+
+        var jdks = PathRule(
+            id: "deep.gradleJDKs", category: .devTools, title: "Java kits downloaded by Gradle", tier: .review,
+            explanation: buildCacheExplanation, patterns: ["~/.gradle/jdks/*"])
+        jdks.owners = ["java", "gradle*", "studio", "android studio"]
+        jdks.advancedOnly = true
+        jdks.excludeNames = ["*.lock", "CACHEDIR.TAG"]
+        return [claude, jdks]
+    }
 
     static var androidJS: [any JunkRule] {
         var gradle = PathRule(

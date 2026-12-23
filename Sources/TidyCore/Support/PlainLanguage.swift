@@ -16,6 +16,8 @@ public enum PlainLanguage {
         "general.oldTempCaches": .init(title: "Old app scratch data", why: "Temporary data from apps you have not used for a while."),
         "general.trash": .init(title: "Trash", why: "Files you already deleted. Emptying the Trash frees the space."),
         "deep.caches": .init(title: "App-made files", why: "Files the app creates by itself. It makes them again when needed."),
+        "deep.claudeVM": .init(title: "Claude's virtual computer", why: "Downloads again when needed. Files saved only inside it are lost."),
+        "deep.gradleJDKs": .init(title: "Java kits (Android building)", why: "Downloaded again the next time you build."),
         "general.userCaches": .init(title: "App temporary files", why: "Speed-up copies apps keep. They rebuild themselves."),
         "xcode.derivedData": .init(title: "App-building leftovers (Xcode)", why: "Temporary files Xcode made while building apps."),
         "xcode.deviceSupport": .init(title: "iPhone connection files (Xcode)", why: "Files saved for each iPhone you plugged into this Mac."),

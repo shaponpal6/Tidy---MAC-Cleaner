@@ -90,6 +90,7 @@ struct AppsView: View {
                     }
                     Text("Related files").font(.headline)
                     if am.related.isEmpty { Text("None found.").foregroundStyle(.secondary) }
+                    else { SelectAllBar(ids: am.related.map(\.url), selection: Binding(get: { am.relatedSelection }, set: { am.relatedSelection = $0 })) }
                     ForEach(am.related) { file in
                         HStack {
                             Toggle("", isOn: Binding(get: { am.relatedSelection.contains(file.url) },
@@ -133,6 +134,9 @@ struct AppsView: View {
                 EmptyStateView(symbol: "checkmark.seal.fill", title: "No leftovers", color: .green,
                                message: "No files from removed apps were found.")
             } else {
+                SelectAllBar(ids: am.leftovers.flatMap(\.files).map(\.url),
+                             selection: Binding(get: { am.leftoverSelection }, set: { am.leftoverSelection = $0 }))
+                    .padding(.top, Tokens.Space.xs)
                 List {
                     ForEach(am.leftovers) { leftover in
                         Section(leftover.bundleID) {

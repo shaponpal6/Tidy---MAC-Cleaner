@@ -7,6 +7,7 @@ import TidyCore
 struct AppDataView: View {
     @Environment(AppModel.self) private var model
     @State private var confirming = false
+    @State private var highlighted: Set<URL> = []
 
     var body: some View {
         let data = model.appData
@@ -31,7 +32,10 @@ struct AppDataView: View {
                     Spacer()
                     TextField("Search", text: $bindable.search).textFieldStyle(.roundedBorder).frame(maxWidth: 220)
                 }.padding(Tokens.Space.s)
-                Table(data.visible, selection: $bindable.selection) {
+                SelectAllBar(ids: data.visible.map(\.url), selection: $bindable.selection)
+                Table(data.visible, selection: $highlighted) {
+                    TableColumn("") { (i: AppDataEntry) in RowCheck(id: i.url, selection: $bindable.selection, label: i.name) }
+                        .width(24)
                     TableColumn("What") { (e: AppDataEntry) in
                         VStack(alignment: .leading) {
                             Text(e.ownerName ?? PlainLanguage.appName(e.name)).font(.body.weight(.medium)).lineLimit(1)

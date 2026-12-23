@@ -37,7 +37,7 @@ struct SettingsView: View {
                     .font(.caption)
             }
 
-            Section("Categories in Smart Scan") {
+            Section("Categories to scan") {
                 ForEach(CategoryID.allCases, id: \.self) { category in
                     Toggle(isOn: Binding(get: { model.settings.enabledCategories.contains(category) },
                                          set: { on in

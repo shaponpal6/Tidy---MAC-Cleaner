@@ -29,6 +29,14 @@ struct RootView: View {
                 detail
             }
             .navigationTitle(model.selection.title)
+            .toolbar {
+                ToolbarItem(placement: .navigation) {
+                    Button("Back", systemImage: "chevron.left") { model.goBack() }
+                        .disabled(!model.canGoBack)
+                        .keyboardShortcut("[", modifiers: .command)
+                        .help("Go back")
+                }
+            }
             .task(id: model.selection) { model.refreshPermissions(); model.license.refresh() }
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.license.refresh() }
         }

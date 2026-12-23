@@ -8,13 +8,14 @@ struct LargeFilesView: View {
     @State private var sortOrder = [KeyPathComparator(\LargeFile.bytes, order: .reverse)]
     @State private var previewURL: URL?
     @State private var confirming = false
+    @State private var highlighted: Set<URL> = []
 
     var body: some View {
         let lf = model.largeFiles
         @Bindable var bindable = lf
         VStack(spacing: 0) {
             DryRunBanner().padding([.horizontal, .top], Tokens.Space.s)
-            filters(bindable)
+            if lf.scanned && !lf.scanning { filters(bindable) }
             if lf.scanning {
                 VStack(spacing: Tokens.Space.s) {
                     ProgressView()
@@ -29,6 +30,7 @@ struct LargeFilesView: View {
                                message: "Finds large videos, zip files, disk images and other big files, plus the downloaded libraries inside your projects (like node_modules). Your project files themselves are never listed. You pick what goes, and it goes to the Trash.",
                                actionTitle: "Scan for Big Files") { lf.scan(exclusions: model.settings.exclusionURLs) }
             } else {
+                SelectAllBar(ids: lf.visible.map(\.url), selection: $bindable.selection)
                 table(bindable)
             }
         }
@@ -95,7 +97,9 @@ struct LargeFilesView: View {
     private func table(_ lf: LargeFilesModel) -> some View {
         @Bindable var lf = lf
         let rows = lf.visible.sorted(using: sortOrder)
-        return Table(rows, selection: $lf.selection, sortOrder: $sortOrder) {
+        return Table(rows, selection: $highlighted, sortOrder: $sortOrder) {
+            TableColumn("") { (file: LargeFile) in RowCheck(id: file.url, selection: $lf.selection, label: file.displayName) }
+                .width(24)
             TableColumn("Name", value: \.displayName) { file in
                 Label {
                     VStack(alignment: .leading) {
@@ -122,7 +126,7 @@ struct LargeFilesView: View {
             previewURL = urls.first
         }
         .onKeyPress(.space) {
-            previewURL = lf.selection.first
+            previewURL = highlighted.first
             return .handled
         }
     }

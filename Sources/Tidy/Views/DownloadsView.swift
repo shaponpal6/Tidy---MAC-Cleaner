@@ -6,6 +6,7 @@ import TidyCore
 struct DownloadsView: View {
     @Environment(AppModel.self) private var model
     @State private var confirming = false
+    @State private var highlighted: Set<URL> = []
 
     var body: some View {
         let dl = model.downloads
@@ -27,7 +28,10 @@ struct DownloadsView: View {
                     Spacer()
                     Text("\(dl.visible.count) items").foregroundStyle(.secondary).monospacedDigit()
                 }.padding(Tokens.Space.s)
-                Table(dl.visible, selection: $bindable.selection) {
+                SelectAllBar(ids: dl.visible.map(\.url), selection: $bindable.selection)
+                Table(dl.visible, selection: $highlighted) {
+                    TableColumn("") { (i: DownloadItem) in RowCheck(id: i.url, selection: $bindable.selection, label: i.url.lastPathComponent) }
+                        .width(24)
                     TableColumn("Name") { (i: DownloadItem) in
                         VStack(alignment: .leading) {
                             Label(i.url.lastPathComponent, systemImage: i.isFolder ? "folder" : i.kind.symbol).lineLimit(1)
