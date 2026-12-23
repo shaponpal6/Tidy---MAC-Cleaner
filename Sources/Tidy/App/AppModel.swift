@@ -151,6 +151,7 @@ final class AppModel {
     var usageLoading = false
     var hasFullDiskAccess = FullDiskAccess.isGranted()
     var showOnboarding = false
+    static let welcomeDoneKey = "welcomeDone"
 
     // Smart Scan
     var phase: ScanPhase = .idle
@@ -224,7 +225,8 @@ final class AppModel {
         performance = PerformanceModel(env: env)
         monitor = MonitorModel(env: env)
         license = LicenseModel(env: env)
-        showOnboarding = !hasFullDiskAccess && !UserDefaults.standard.bool(forKey: "onboardingDismissed")
+        showOnboarding = !UserDefaults.standard.bool(forKey: Self.welcomeDoneKey)
+            || (!hasFullDiskAccess && !UserDefaults.standard.bool(forKey: "onboardingDismissed"))
     }
 
     // MARK: Disk
@@ -238,7 +240,8 @@ final class AppModel {
 
     func refreshFullDiskAccess() {
         hasFullDiskAccess = FullDiskAccess.isGranted()
-        if hasFullDiskAccess { showOnboarding = false }
+        // The first-run guide has one more page, so it closes itself.
+        if hasFullDiskAccess && UserDefaults.standard.bool(forKey: Self.welcomeDoneKey) { showOnboarding = false }
         refreshPermissions()
     }
 

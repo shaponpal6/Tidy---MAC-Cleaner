@@ -8,9 +8,9 @@ struct LicenseBanner: View {
     var body: some View {
         switch model.license.state {
         case .trialEnded:
-            banner("Your free trial has ended. Scanning is still free; cleaning needs a license.", symbol: "lock.fill", tint: .orange)
+            banner("Your free trial has ended. Scanning is still free; cleaning needs a license.".tr, symbol: "lock.fill", tint: .orange)
         case .trial(let days) where days <= 3:
-            banner("Free trial: \(days) day\(plural(days)) left. After that, scanning stays free and cleaning needs a license.",
+            banner(String(localized: "Free trial: \(days) day\(plural(days)) left. After that, scanning stays free and cleaning needs a license."),
                    symbol: "clock", tint: .secondary)
         default:
             EmptyView()
