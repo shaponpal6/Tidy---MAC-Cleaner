@@ -928,3 +928,7 @@
 "Later" = "পরে";
 "Your free trial has ended. Scanning is still free; cleaning needs a license." = "আপনার ফ্রি ট্রায়াল শেষ। স্ক্যান এখনো ফ্রি; পরিষ্কার করতে লাইসেন্স লাগবে।";
 "Free trial: %lld day%@ left. After that, scanning stays free and cleaning needs a license." = "ফ্রি ট্রায়াল: আর %1$lld দিন%2$@ বাকি। এরপরও স্ক্যান ফ্রি, পরিষ্কার করতে লাইসেন্স লাগবে।";
+"Freed" = "খালি হয়েছে";
+"Cleans" = "কতবার";
+"This month" = "এ মাসে";
+"All time" = "সব মিলিয়ে";

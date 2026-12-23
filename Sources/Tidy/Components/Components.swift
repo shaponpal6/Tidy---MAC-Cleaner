@@ -253,6 +253,40 @@ struct FreedSummary: View {
     }
 }
 
+/// This month's and all-time totals. Freed space and Trash stay separate.
+struct TotalsCard: View {
+    let entries: [HistoryEntry]
+
+    var body: some View {
+        let month = CleanTotals.thisMonth(entries)
+        let all = CleanTotals(entries)
+        if all.cleans > 0 {
+            Grid(alignment: .leading, horizontalSpacing: Tokens.Space.l, verticalSpacing: Tokens.Space.xs) {
+                GridRow {
+                    Text(verbatim: "")
+                    Text("Freed")
+                    Text("Moved to Trash")
+                    Text("Cleans")
+                }
+                .font(.caption).foregroundStyle(.secondary).fixedSize()
+                row("This month", month)
+                row("All time", all)
+            }
+            .tidyCard()
+        }
+    }
+
+    private func row(_ title: String, _ totals: CleanTotals) -> some View {
+        GridRow {
+            Text(title.tr).font(.headline)
+            Text(ByteFormat.string(totals.freed)).monospacedDigit()
+            Text(ByteFormat.string(totals.trashed)).monospacedDigit()
+            Text(verbatim: "\(totals.cleans)").monospacedDigit()
+        }
+        .accessibilityElement(children: .combine)
+    }
+}
+
 /// A centred, friendly screen for "nothing here yet": big icon, plain words
 /// and one clear button. The button lives inside, so it is never pushed away.
 struct EmptyStateView: View {

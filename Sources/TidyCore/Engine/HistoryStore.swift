@@ -82,6 +82,28 @@ public struct HistoryEntry: Codable, Sendable, Identifiable, Hashable {
     }
 }
 
+/// What past cleans add up to. Practice runs do not count, and an item that was
+/// put back no longer counts as moved to the Trash.
+public struct CleanTotals: Sendable, Equatable {
+    public var freed: Int64 = 0
+    public var trashed: Int64 = 0
+    public var cleans = 0
+
+    public init(_ entries: [HistoryEntry], since: Date = .distantPast) {
+        for entry in entries where !entry.dryRun && entry.date >= since {
+            let inTrash = entry.items.filter { $0.mode == .trash && !$0.restored }.reduce(0) { $0 + $1.bytes }
+            guard entry.freedPermanently > 0 || inTrash > 0 else { continue }
+            freed += entry.freedPermanently
+            trashed += inTrash
+            cleans += 1
+        }
+    }
+
+    public static func thisMonth(_ entries: [HistoryEntry], now: Date = Date(), calendar: Calendar = .current) -> CleanTotals {
+        CleanTotals(entries, since: calendar.dateInterval(of: .month, for: now)?.start ?? now)
+    }
+}
+
 public enum RestoreError: Error, CustomStringConvertible, Equatable {
     case notInTrash
     case trashItemMissing

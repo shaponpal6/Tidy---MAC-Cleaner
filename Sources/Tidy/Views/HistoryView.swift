@@ -12,6 +12,8 @@ struct HistoryView: View {
                                message: "Every clean is recorded here, including practice runs.".tr)
             } else {
                 List {
+                    TotalsCard(entries: model.historyEntries)
+                        .listRowSeparator(.hidden)
                     ForEach(model.historyEntries) { entry in
                         Section {
                             DisclosureGroup {

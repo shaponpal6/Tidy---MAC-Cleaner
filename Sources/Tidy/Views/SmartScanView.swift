@@ -334,6 +334,7 @@ struct SmartScanView: View {
                         .tidyCard()
                     }
                 }
+                TotalsCard(entries: model.historyEntries)
                 HStack {
                     Button("View History") { model.selection = .history }
                     if !model.undoableItems.isEmpty {
