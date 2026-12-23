@@ -43,6 +43,19 @@ public struct DeepCacheRule: JunkRule {
 
     static let maxDepth = 4
 
+    /// Kinds whose folder name alone is weak proof ("tmp", "log"): they are
+    /// left alone when they hold a database.
+    static let guardedKinds: Set<String> = ["scratch files", "activity logs"]
+
+    static func holdsDatabase(_ folder: URL) -> Bool {
+        guard let names = try? FileManager.default.contentsOfDirectory(atPath: folder.path) else { return true }
+        return names.contains { name in
+            let lower = name.lowercased()
+            return ["sqlite", "sqlite3", "db", "ldb", "realm"].contains((lower as NSString).pathExtension)
+                || lower == "current" || lower.hasPrefix("manifest-")
+        }
+    }
+
     public init() {}
 
     public var advancedOnly: Bool { true }
@@ -103,6 +116,7 @@ public struct DeepCacheRule: JunkRule {
             if lower == "node_modules" || lower == ".git" || lower == "projects" || lower == "project" { continue }
             if let kind = DeepCacheRule.kind(of: name) {
                 if ctx.claimed.overlaps(url) || FileSizer.isCloudOnly(url) { continue }
+                if DeepCacheRule.guardedKinds.contains(kind), DeepCacheRule.holdsDatabase(url) { continue }
                 result.append(Candidate(url: url, title: "\(DeepCacheRule.ownerName(owner)) · \(kind)",
                                         subtitle: folder.path.replacingOccurrences(of: ctx.env.home.path, with: "~")))
                 continue   // do not go inside a match
@@ -138,7 +152,13 @@ public struct DeepCacheRule: JunkRule {
     public func blockReason(for url: URL, newestModification: Date?, ctx: ScanContext) -> String? {
         if let app = blockingApp(for: url, ctx: ctx) { return "\(app) is running" }
         if ctx.openFiles.anyOpen(at: url) { return "A file inside is open" }
-        if let newest = newestModification, ctx.now.timeIntervalSince(newest) < 600 { return "In use right now" }
+        if let newest = newestModification {
+            let age = ctx.now.timeIntervalSince(newest)
+            if age < 600 { return "In use right now" }
+            if DeepCacheRule.kind(of: url.lastPathComponent) == "scratch files", age < 86_400 {
+                return "Changed today; wait a day"
+            }
+        }
         return nil
     }
 
@@ -147,6 +167,8 @@ public struct DeepCacheRule: JunkRule {
         let parent = real(url).deletingLastPathComponent()
         let isLogEntry = ["Logs", "Saved Application State"].contains { parent.isSamePath(as: real(ctx.env.homePath("Library/" + $0))) }
         guard isLogEntry || DeepCacheRule.kind(of: url.lastPathComponent) != nil else { return false }
+        if let kind = DeepCacheRule.kind(of: url.lastPathComponent),
+           DeepCacheRule.guardedKinds.contains(kind), DeepCacheRule.holdsDatabase(url) { return false }
         let lowered = real(url).tidyComponents.map { $0.lowercased() }
         return !lowered.contains("node_modules") && !lowered.contains(".git")
     }

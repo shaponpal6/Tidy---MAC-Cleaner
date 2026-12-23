@@ -81,12 +81,18 @@ public struct LargeFileScanner: Sendable {
         return roots
     }
 
-    public func scan(minimumBytes: Int64, exclusions: [URL],
+    /// Program files of everything running now: never offered for removal.
+    static func runningPrograms() -> Set<String> {
+        Set(ProcessInspector.allPIDs().compactMap { ProcessInspector.executablePath($0)?.lowercased() })
+    }
+
+    public func scan(minimumBytes: Int64, exclusions: [URL], runningPrograms: Set<String>? = nil,
                      onProgress: @escaping @Sendable (String, Int) -> Void = { _, _ in }) async throws -> [LargeFile] {
         let keys: [URLResourceKey] = [.isRegularFileKey, .isDirectoryKey, .isPackageKey, .totalFileAllocatedSizeKey,
                                       .fileAllocatedSizeKey, .contentModificationDateKey, .contentAccessDateKey,
                                       .isSymbolicLinkKey]
         var results: [LargeFile] = []
+        let running = runningPrograms ?? (env.isLive ? LargeFileScanner.runningPrograms() : [])
         let ledger = FileSizer.Ledger()
         var visited = 0
         for root in roots() {
@@ -130,6 +136,7 @@ public struct LargeFileScanner: Sendable {
                 let values = try? url.resourceValues(forKeys: Set(keys))
                 let allocated = Int64(values?.totalFileAllocatedSize ?? values?.fileAllocatedSize ?? Int(info.st_blocks) * 512)
                 guard allocated >= minimumBytes else { continue }
+                if running.contains(url.path.lowercased()) { continue }
                 guard ledger.claim(device: Int64(info.st_dev), inode: UInt64(info.st_ino),
                                    linkCount: UInt16(truncatingIfNeeded: info.st_nlink), contentID: nil, mayShare: false) else { continue }
                 results.append(LargeFile(url: url, bytes: allocated, kind: FileKind.of(url),
