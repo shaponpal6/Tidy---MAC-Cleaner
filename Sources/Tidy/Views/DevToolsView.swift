@@ -25,6 +25,7 @@ struct DevToolsView: View {
                 } else if dev.scanning {
                     ProgressView("Looking…").frame(maxWidth: .infinity, minHeight: 200)
                 } else {
+                    devDataSection(dev)
                     versionsSection(dev, bindable)
                     actionsSection(dev)
                     snapshotsSection(dev)
@@ -61,6 +62,53 @@ struct DevToolsView: View {
     }
 
     // MARK: Sections
+
+    private func devDataSection(_ dev: DevToolsModel) -> some View {
+        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
+            Text("Databases, servers and logs").font(Tokens.Font.title)
+            Text("Tidy only measures these and shows how they grow. It never removes them.")
+                .font(.caption).foregroundStyle(.secondary)
+            if dev.devData.isEmpty {
+                Text("Nothing large found.").foregroundStyle(.secondary)
+            }
+            ForEach(dev.devData) { item in
+                HStack(alignment: .top, spacing: Tokens.Space.s) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(item.title.tr).font(.callout.weight(.semibold))
+                        Text(item.advice.tr).font(.caption).foregroundStyle(.secondary)
+                        Text(item.url.path).font(.caption2).foregroundStyle(.tertiary).lineLimit(1).truncationMode(.middle)
+                        if let command = item.command {
+                            HStack {
+                                Text(command).font(.caption.monospaced()).textSelection(.enabled)
+                                Button("Copy") {
+                                    NSPasteboard.general.clearContents()
+                                    NSPasteboard.general.setString(command, forType: .string)
+                                }
+                                .controlSize(.small)
+                            }
+                        }
+                    }
+                    Spacer()
+                    VStack(alignment: .trailing, spacing: 2) {
+                        Text(ByteFormat.string(item.bytes)).font(.headline).monospacedDigit()
+                        if let change = item.change, let since = item.since {
+                            let date = since.formatted(date: .abbreviated, time: .shortened)
+                            if abs(change) < 1_000_000 {
+                                Text("No change since \(date)").font(.caption).foregroundStyle(.secondary)
+                            } else if change > 0 {
+                                Text("Up \(ByteFormat.string(change)) since \(date)").font(.caption).foregroundStyle(.orange)
+                            } else {
+                                Text("Down \(ByteFormat.string(-change)) since \(date)").font(.caption).foregroundStyle(.green)
+                            }
+                        }
+                    }
+                    Button("Show in Finder") { NSWorkspace.shared.activateFileViewerSelecting([item.url]) }
+                        .controlSize(.small)
+                }
+                Divider()
+            }
+        }
+    }
 
     private func versionsSection(_ dev: DevToolsModel, _ b: DevToolsModel) -> some View {
         @Bindable var b = b

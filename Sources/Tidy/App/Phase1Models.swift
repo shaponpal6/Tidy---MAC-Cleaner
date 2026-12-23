@@ -167,6 +167,7 @@ final class DevToolsModel {
     var strays: [StrayItem] = []
     var snapshots: [String] = []
     var previews: [String: ToolPreview] = [:]
+    var devData: [DevDataItem] = []
     var scanning = false
     var scanned = false
     var versionSelection: Set<URL> = []
@@ -187,6 +188,8 @@ final class DevToolsModel {
         scanning = true; versionSelection = []; straySelection = []
         let env = self.env
         task = Task { [weak self] in
+            let data = await Task.detached(priority: .userInitiated) { DevDataTracker(env: env).measure() }.value
+            self?.devData = data
             let found = await Task.detached(priority: .userInitiated) { () -> ([DevVersion], [StrayItem], [String]) in
                 let v = (try? await DevVersionFinder(env: env).scan()) ?? []
                 let s = (try? await StrayFinder(env: env).scan()) ?? []
