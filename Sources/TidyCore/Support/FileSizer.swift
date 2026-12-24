@@ -17,8 +17,9 @@ public struct FileSizer: Sendable {
     /// Tracks hard links and APFS clones already counted, so nothing is
     /// counted twice across items of one scan.
     public final class Ledger: @unchecked Sendable {
-        private var inodes = Set<String>()
-        private var contentIDs = Set<String>()
+        private struct Key: Hashable { let device: Int64, number: Int64 }
+        private var inodes = Set<Key>()
+        private var contentIDs = Set<Key>()
         private let lock = NSLock()
 
         public init() {}
@@ -27,12 +28,12 @@ public struct FileSizer: Sendable {
         func claim(device: Int64, inode: UInt64, linkCount: UInt16, contentID: Int64?, mayShare: Bool) -> Bool {
             lock.lock(); defer { lock.unlock() }
             if linkCount > 1 {
-                let key = "\(device):\(inode)"
+                let key = Key(device: device, number: Int64(bitPattern: inode))
                 if inodes.contains(key) { return false }
                 inodes.insert(key)
             }
             if mayShare, let contentID {
-                let key = "\(device):\(contentID)"
+                let key = Key(device: device, number: contentID)
                 if contentIDs.contains(key) { return false }
                 contentIDs.insert(key)
             }
@@ -55,7 +56,7 @@ public struct FileSizer: Sendable {
     /// Size of one file or a whole folder tree. Does not follow symlinks and
     /// never opens file contents.
     public static func measure(_ url: URL, ledger: Ledger = Ledger(),
-                               isCancelled: () -> Bool = { Task.isCancelled }) -> Measurement {
+                               isCancelled: (@Sendable () -> Bool)? = nil) -> Measurement {
         var result = Measurement()
         var info = stat()
         guard lstat(url.path, &info) == 0 else { result.unreadable += 1; return result }
@@ -65,27 +66,132 @@ public struct FileSizer: Sendable {
             return result
         }
         result.newestModification = Date(timeIntervalSince1970: TimeInterval(info.st_mtimespec.tv_sec))
-        let enumerator = FileManager.default.enumerator(
-            at: url, includingPropertiesForKeys: keys, options: [],
-            errorHandler: { _, _ in true })
-        while let child = enumerator?.nextObject() as? URL {
-            if isCancelled() { break }
-            var childInfo = stat()
-            guard lstat(child.path, &childInfo) == 0 else { result.unreadable += 1; continue }
-            if childInfo.st_flags & datalessFlag != 0 {
-                // An iCloud placeholder (file or folder): do not descend, it would download.
-                result.skippedCloudOnly += 1
-                if (childInfo.st_mode & S_IFMT) == S_IFDIR { enumerator?.skipDescendants() }
-                continue
-            }
-            if (childInfo.st_mode & S_IFMT) == S_IFDIR {
-                let modified = Date(timeIntervalSince1970: TimeInterval(childInfo.st_mtimespec.tv_sec))
-                if result.newestModification.map({ modified > $0 }) ?? true { result.newestModification = modified }
-                continue
-            }
-            add(child, info: childInfo, to: &result, ledger: ledger)
+        // Task.isCancelled is not visible on the helper threads, so hand them the task.
+        withUnsafeCurrentTask { task in
+            walk(url.path, device: info.st_dev, into: &result, ledger: ledger,
+                 isCancelled: { isCancelled?() ?? task?.isCancelled ?? false })
         }
         return result
+    }
+
+    /// Walks a tree with getattrlistbulk, which returns the details of a whole
+    /// batch of files in one call. Asking file by file is several times slower.
+    /// Folders are shared out between a few threads.
+    private static func walk(_ root: String, device: dev_t, into result: inout Measurement,
+                             ledger: Ledger, isCancelled: () -> Bool) {
+        var request = attrlist()
+        request.bitmapcount = u_short(ATTR_BIT_MAP_COUNT)
+        request.commonattr = attrgroup_t(ATTR_CMN_RETURNED_ATTRS) | attrgroup_t(ATTR_CMN_ERROR)
+            | attrgroup_t(ATTR_CMN_NAME) | attrgroup_t(ATTR_CMN_DEVID) | attrgroup_t(ATTR_CMN_OBJTYPE)
+            | attrgroup_t(ATTR_CMN_MODTIME) | attrgroup_t(ATTR_CMN_FLAGS) | attrgroup_t(ATTR_CMN_FILEID)
+        request.fileattr = attrgroup_t(ATTR_FILE_LINKCOUNT) | attrgroup_t(ATTR_FILE_ALLOCSIZE)
+        request.forkattr = attrgroup_t(ATTR_CMNEXT_CLONEID) | attrgroup_t(ATTR_CMNEXT_EXT_FLAGS)
+
+        let queue = FolderQueue(root)
+        let totals = NSLock()
+        var total = result
+        var newest = result.newestModification?.timeIntervalSince1970 ?? 0
+        // All threads finish before this returns, so the closure does not escape.
+        withoutActuallyEscaping(isCancelled) { isCancelled in
+            DispatchQueue.concurrentPerform(iterations: min(4, ProcessInfo.processInfo.activeProcessorCount)) { _ in
+                var request = request
+                var part = Measurement()
+                var latest: TimeInterval = 0
+                let size = 128 * 1024
+                let buffer = UnsafeMutableRawPointer.allocate(byteCount: size, alignment: 8)
+                defer { buffer.deallocate() }
+
+                while let folder = queue.take() {
+                    var subfolders: [String] = []
+                    defer { queue.finished(adding: subfolders) }
+                    if isCancelled() { continue }
+                    let fd = open(folder, O_RDONLY | O_DIRECTORY | O_NOFOLLOW)
+                    guard fd >= 0 else { part.unreadable += 1; continue }
+                    defer { close(fd) }
+                    while true {
+                        let count = getattrlistbulk(fd, &request, buffer, size, UInt64(FSOPT_ATTR_CMN_EXTENDED))
+                        if count < 0 { part.unreadable += 1 }
+                        if count <= 0 { break }
+                        var entry = UnsafeRawPointer(buffer)
+                        for _ in 0..<count {
+                            var field = entry + 4
+                            entry += Int(entry.loadUnaligned(as: UInt32.self))
+                            func read<T>(_ type: T.Type) -> T {
+                                defer { field += MemoryLayout<T>.size }
+                                return field.loadUnaligned(as: T.self)
+                            }
+                            let got = read(attribute_set_t.self)
+                            func has(_ group: attrgroup_t, _ bit: Int32) -> Bool { group & attrgroup_t(bitPattern: bit) != 0 }
+                            if has(got.commonattr, ATTR_CMN_ERROR), read(UInt32.self) != 0 { part.unreadable += 1; continue }
+                            guard has(got.commonattr, ATTR_CMN_NAME) else { part.unreadable += 1; continue }
+                            let nameField = field
+                            let reference = read(attrreference_t.self)
+                            let name = String(cString: (nameField + Int(reference.attr_dataoffset)).assumingMemoryBound(to: CChar.self))
+                            let dev = has(got.commonattr, ATTR_CMN_DEVID) ? read(dev_t.self) : device
+                            let type = has(got.commonattr, ATTR_CMN_OBJTYPE) ? read(UInt32.self) : 0
+                            let modified = has(got.commonattr, ATTR_CMN_MODTIME) ? read(timespec.self).tv_sec : 0
+                            let flags = has(got.commonattr, ATTR_CMN_FLAGS) ? read(UInt32.self) : 0
+                            let inode = has(got.commonattr, ATTR_CMN_FILEID) ? read(UInt64.self) : 0
+                            let isFolder = type == VDIR.rawValue
+                            let links = has(got.fileattr, ATTR_FILE_LINKCOUNT) ? read(UInt32.self) : 1
+                            let allocated = has(got.fileattr, ATTR_FILE_ALLOCSIZE) ? read(Int64.self) : 0
+                            let cloneID = has(got.forkattr, ATTR_CMNEXT_CLONEID) ? read(Int64.self) : nil
+                            let extended = has(got.forkattr, ATTR_CMNEXT_EXT_FLAGS) ? read(UInt64.self) : 0
+
+                            if flags & datalessFlag != 0 {
+                                // An iCloud placeholder (file or folder): do not descend, it would download.
+                                part.skippedCloudOnly += 1
+                                continue
+                            }
+                            latest = max(latest, TimeInterval(modified))
+                            if isFolder {
+                                // Another disk mounted inside the folder is not part of it.
+                                if dev == device { subfolders.append(folder + "/" + name) }
+                                continue
+                            }
+                            part.fileCount += 1
+                            if ledger.claim(device: Int64(dev), inode: inode, linkCount: UInt16(truncatingIfNeeded: links),
+                                            contentID: cloneID, mayShare: extended & UInt64(EF_MAY_SHARE_BLOCKS) != 0) {
+                                part.bytes += allocated
+                            }
+                        }
+                    }
+                }
+
+                totals.lock(); defer { totals.unlock() }
+                total.bytes += part.bytes
+                total.fileCount += part.fileCount
+                total.skippedCloudOnly += part.skippedCloudOnly
+                total.unreadable += part.unreadable
+                newest = max(newest, latest)
+            }
+        }
+        total.newestModification = Date(timeIntervalSince1970: newest)
+        result = total
+    }
+
+    /// Folders waiting to be read. A thread waits while another may still add some.
+    private final class FolderQueue: @unchecked Sendable {
+        private var folders: [String]
+        private var busy = 0
+        private let condition = NSCondition()
+
+        init(_ root: String) { folders = [root] }
+
+        func take() -> String? {
+            condition.lock(); defer { condition.unlock() }
+            while folders.isEmpty && busy > 0 { condition.wait() }
+            guard let next = folders.popLast() else { return nil }
+            busy += 1
+            return next
+        }
+
+        func finished(adding more: [String]) {
+            condition.lock(); defer { condition.unlock() }
+            folders += more
+            busy -= 1
+            condition.broadcast()
+        }
     }
 
     private static func add(_ url: URL, info: stat, to result: inout Measurement, ledger: Ledger) {
