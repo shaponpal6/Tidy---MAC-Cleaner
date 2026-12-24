@@ -12,7 +12,7 @@ struct AppsView: View {
         @Bindable var bam = am
         VStack(spacing: 0) {
             DryRunBanner().padding([.horizontal, .top], Tokens.Space.s)
-            Picker("", selection: $bam.tab) {
+            Picker("View", selection: $bam.tab) {
                 ForEach(AppsTab.allCases) { Text($0.rawValue).tag($0) }
             }
             .pickerStyle(.segmented)
@@ -96,6 +96,7 @@ struct AppsView: View {
                             Toggle("", isOn: Binding(get: { am.relatedSelection.contains(file.url) },
                                                      set: { on in if on { am.relatedSelection.insert(file.url) } else { am.relatedSelection.remove(file.url) } }))
                                 .labelsHidden()
+                                .accessibilityLabel("Select \(file.url.lastPathComponent)")
                             VStack(alignment: .leading) {
                                 Text(file.kind)
                                 Text(file.url.path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
@@ -145,6 +146,7 @@ struct AppsView: View {
                                     Toggle("", isOn: Binding(get: { am.leftoverSelection.contains(file.url) },
                                                              set: { on in if on { am.leftoverSelection.insert(file.url) } else { am.leftoverSelection.remove(file.url) } }))
                                         .labelsHidden()
+                                        .accessibilityLabel("Select \(file.url.lastPathComponent)")
                                     Text(file.url.path).lineLimit(1).truncationMode(.middle)
                                     Spacer()
                                     Text(ByteFormat.string(file.bytes)).monospacedDigit()

@@ -280,13 +280,15 @@ struct SmartScanView: View {
     private func categoryGrid(interactive: Bool) -> some View {
         LazyVGrid(columns: [GridItem(.adaptive(minimum: 260), spacing: Tokens.Space.s)], spacing: Tokens.Space.s) {
             ForEach(model.categoriesBySize, id: \.self) { category in
-                CategoryCard(category: category, interactive: interactive)
+                Button {
+                    guard interactive else { return }
+                    withAnimation(Tokens.Motion.spring(reduceMotion)) { model.openCategory = category }
+                } label: {
+                    CategoryCard(category: category, interactive: interactive)
+                }
+                    .buttonStyle(.plain)
                     .matchedGeometryEffect(id: category, in: cards, isSource: model.openCategory == nil)
                     .transition(Tokens.Motion.appear(reduceMotion))
-                    .onTapGesture {
-                        guard interactive else { return }
-                        withAnimation(Tokens.Motion.spring(reduceMotion)) { model.openCategory = category }
-                    }
             }
         }
         .animation(Tokens.Motion.spring(reduceMotion), value: model.categoriesBySize)
@@ -381,7 +383,6 @@ private struct CategoryCard: View {
         .tidyCard()
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
-        .accessibilityAddTraits(interactive ? .isButton : [])
     }
 }
 
@@ -534,6 +535,7 @@ private struct CategoryDetailView: View {
                 } label: { Image(systemName: "info.circle") }
                     .buttonStyle(.borderless)
                     .accessibilityLabel("About \(item.plainTitle)")
+                    .help("About \(item.plainTitle)")
             }
             if expanded == item.id {
                 ExplanationView(explanation: item.explanation)

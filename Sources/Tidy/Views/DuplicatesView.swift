@@ -93,6 +93,7 @@ struct DuplicatesView: View {
                         .buttonStyle(.borderless)
                         .disabled(dm.roots.count == 1)
                         .accessibilityLabel("Remove \(root.lastPathComponent)")
+                        .help("Remove \(root.lastPathComponent)")
                 }
                 .padding(.horizontal, Tokens.Space.xs).padding(.vertical, 2)
                 .background(.quaternary, in: Capsule())
@@ -133,6 +134,7 @@ struct DuplicatesView: View {
             Button { Finder.reveal(file.url) } label: { Image(systemName: "magnifyingglass") }
                 .buttonStyle(.borderless)
                 .accessibilityLabel("Show in Finder")
+                .help("Show in Finder")
         }
     }
 }

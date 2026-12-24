@@ -153,6 +153,7 @@ struct PerformanceView: View {
                     if item.canToggle {
                         Toggle("", isOn: Binding(get: { item.enabled }, set: { perf.setStartup(item, enabled: $0, model: model) }))
                             .labelsHidden()
+                            .accessibilityLabel("Start \(item.label) at login")
                     } else {
                         Text("View only").font(.caption).foregroundStyle(.secondary)
                     }

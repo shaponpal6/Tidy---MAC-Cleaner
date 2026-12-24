@@ -96,6 +96,7 @@ struct DiskMapView: View {
                         .accessibilityElement()
                         .accessibilityLabel("\(node.name), \(ByteFormat.string(node.bytes))")
                         .accessibilityAddTraits(node.canOpen ? .isButton : [])
+                        .accessibilityAction { map.open(node) }
                 }
             }
         }
@@ -128,6 +129,12 @@ struct DiskMapView: View {
             }
         }
         .listStyle(.inset)
+        // Return opens the highlighted folder, like a double click.
+        .onKeyPress(.return) {
+            guard let node = map.nodes.first(where: { $0.id == highlighted }), node.canOpen else { return .ignored }
+            map.open(node)
+            return .handled
+        }
         }
     }
 }
