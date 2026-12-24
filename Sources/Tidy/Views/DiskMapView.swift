@@ -75,32 +75,45 @@ struct DiskMapView: View {
                                        in: TreemapRect(x: 0, y: 0, width: geo.size.width, height: geo.size.height))
             ZStack(alignment: .topLeading) {
                 ForEach(Array(zip(nodes, rects)), id: \.0.id) { node, rect in
-                    let color = tileColor(node)
-                    RoundedRectangle(cornerRadius: 4)
-                        .fill(color.opacity(hovered == node.url ? 0.55 : 0.35))
-                        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(color.opacity(0.6), lineWidth: 1))
-                        .overlay(alignment: .topLeading) {
-                            if rect.width > 70 && rect.height > 34 {
-                                VStack(alignment: .leading, spacing: 0) {
-                                    Text(node.name).font(.caption.weight(.semibold)).lineLimit(1)
-                                    Text(ByteFormat.string(node.bytes)).font(.caption2).monospacedDigit()
-                                }
-                                .padding(4)
-                            }
-                        }
-                        .frame(width: max(0, rect.width - 2), height: max(0, rect.height - 2))
-                        .offset(x: rect.x + 1, y: rect.y + 1)
-                        .onHover { hovered = $0 ? node.url : nil }
-                        .onTapGesture { withAnimation(Tokens.Motion.ease(reduceMotion)) { map.open(node) } }
-                        .help("\(node.name): \(ByteFormat.string(node.bytes))")
-                        .accessibilityElement()
-                        .accessibilityLabel("\(node.name), \(ByteFormat.string(node.bytes))")
-                        .accessibilityAddTraits(node.canOpen ? .isButton : [])
-                        .accessibilityAction { map.open(node) }
+                    tile(node, rect, map)
                 }
             }
         }
         .padding(Tokens.Space.xs)
+    }
+
+    /// One box of the map. Kept apart so the compiler can type-check it quickly.
+    private func tile(_ node: DiskNode, _ rect: TreemapRect, _ map: DiskMapModel) -> some View {
+        let color: Color = tileColor(node)
+        let fill: Double = hovered == node.url ? 0.55 : 0.35
+        let width: CGFloat = max(0, rect.width - 2)
+        let height: CGFloat = max(0, rect.height - 2)
+        let summary: String = "\(node.name), \(ByteFormat.string(node.bytes))"
+        let shape = RoundedRectangle(cornerRadius: 4)
+        let box = shape
+            .fill(color.opacity(fill))
+            .overlay(shape.strokeBorder(color.opacity(0.6), lineWidth: 1))
+            .overlay(alignment: .topLeading) {
+                if rect.width > 70 && rect.height > 34 { tileName(node) }
+            }
+            .frame(width: width, height: height)
+            .offset(x: rect.x + 1, y: rect.y + 1)
+        return box
+            .onHover { hovered = $0 ? node.url : nil }
+            .onTapGesture { withAnimation(Tokens.Motion.ease(reduceMotion)) { map.open(node) } }
+            .help(summary)
+            .accessibilityElement()
+            .accessibilityLabel(summary)
+            .accessibilityAddTraits(node.canOpen ? .isButton : [])
+            .accessibilityAction { map.open(node) }
+    }
+
+    private func tileName(_ node: DiskNode) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text(node.name).font(.caption.weight(.semibold)).lineLimit(1)
+            Text(ByteFormat.string(node.bytes)).font(.caption2).monospacedDigit()
+        }
+        .padding(4)
     }
 
     private func tileColor(_ node: DiskNode) -> Color {
