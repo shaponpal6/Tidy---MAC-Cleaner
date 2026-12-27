@@ -162,7 +162,7 @@ struct PerformanceView: View {
             }
             if perf.startup.isEmpty { Text("Nothing found.").foregroundStyle(.secondary) }
             Button("Open Login Items Settings", systemImage: "gearshape") { NSWorkspace.shared.open(AppInventory.loginItemsSettingsURL) }
-                .buttonStyle(.bordered)
+                .buttonStyle(.tidySecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .tidyCard()
@@ -181,7 +181,7 @@ struct PerformanceView: View {
                     Spacer()
                     if a.needsAdmin { Image(systemName: "lock.shield").foregroundStyle(.secondary).help("Needs your password") }
                     Button(perf.busy == a.id ? "Running…" : "Run…") { maintenance = a }
-                        .buttonStyle(.bordered).disabled(perf.busy != nil)
+                        .buttonStyle(.tidySecondary).disabled(perf.busy != nil)
                 }
                 Divider().opacity(0.5)
             }

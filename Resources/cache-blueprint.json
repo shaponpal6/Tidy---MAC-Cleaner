@@ -1,0 +1,756 @@
+{
+ "version": 1,
+ "entries": [
+  {
+   "id": "chrome",
+   "name": "Google Chrome",
+   "apps": [
+    "com.google.Chrome"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Google Chrome"
+   ],
+   "paths": [
+    "~/Library/Caches/Google/Chrome/*"
+   ],
+   "chromium": [
+    "Google/Chrome"
+   ]
+  },
+  {
+   "id": "brave",
+   "name": "Brave Browser",
+   "apps": [
+    "com.brave.Browser"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Brave Browser"
+   ],
+   "paths": [
+    "~/Library/Caches/BraveSoftware/*"
+   ],
+   "chromium": [
+    "BraveSoftware/Brave-Browser"
+   ]
+  },
+  {
+   "id": "edge",
+   "name": "Microsoft Edge",
+   "apps": [
+    "com.microsoft.edgemac"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Microsoft Edge"
+   ],
+   "paths": [
+    "~/Library/Caches/Microsoft Edge/*"
+   ],
+   "chromium": [
+    "Microsoft Edge"
+   ]
+  },
+  {
+   "id": "arc",
+   "name": "Arc",
+   "apps": [
+    "company.thebrowser.Browser"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Arc"
+   ],
+   "paths": [
+    "~/Library/Caches/Arc/*"
+   ],
+   "chromium": [
+    "Arc/User Data"
+   ]
+  },
+  {
+   "id": "opera",
+   "name": "Opera",
+   "apps": [
+    "com.operasoftware.Opera"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Opera"
+   ],
+   "paths": [
+    "~/Library/Caches/com.operasoftware.Opera/*"
+   ],
+   "chromium": [
+    "com.operasoftware.Opera"
+   ]
+  },
+  {
+   "id": "vivaldi",
+   "name": "Vivaldi",
+   "apps": [
+    "com.vivaldi.Vivaldi"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Vivaldi"
+   ],
+   "paths": [
+    "~/Library/Caches/Vivaldi/*"
+   ],
+   "chromium": [
+    "Vivaldi"
+   ]
+  },
+  {
+   "id": "comet",
+   "name": "Comet",
+   "apps": [
+    "ai.perplexity.comet"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Comet"
+   ],
+   "paths": [
+    "~/Library/Caches/Comet/*"
+   ],
+   "chromium": [
+    "Comet"
+   ]
+  },
+  {
+   "id": "firefox",
+   "name": "Firefox",
+   "apps": [
+    "org.mozilla.firefox"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "firefox"
+   ],
+   "paths": [
+    "~/Library/Caches/Firefox/Profiles/*/cache2"
+   ]
+  },
+  {
+   "id": "safari",
+   "name": "Safari",
+   "apps": [
+    "com.apple.Safari"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Safari"
+   ],
+   "paths": [
+    "~/Library/Caches/com.apple.Safari/*",
+    "~/Library/Containers/com.apple.Safari/Data/Library/Caches/*"
+   ]
+  },
+  {
+   "id": "whatsapp",
+   "name": "WhatsApp",
+   "apps": [
+    "net.whatsapp.WhatsApp"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "WhatsApp"
+   ],
+   "paths": [
+    "~/Library/Containers/net.whatsapp.WhatsApp/Data/Library/Caches/*",
+    "~/Library/Group Containers/group.net.whatsapp.WhatsApp.shared/Library/Caches/*"
+   ]
+  },
+  {
+   "id": "slack",
+   "name": "Slack",
+   "apps": [
+    "com.tinyspeck.slackmacgap"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Slack"
+   ],
+   "electron": [
+    "Slack"
+   ]
+  },
+  {
+   "id": "discord",
+   "name": "Discord",
+   "apps": [
+    "com.hnc.Discord"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Discord"
+   ],
+   "electron": [
+    "discord"
+   ]
+  },
+  {
+   "id": "telegram",
+   "name": "Telegram",
+   "apps": [
+    "ru.keepcoder.Telegram",
+    "org.telegram.desktop"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "Telegram"
+   ],
+   "paths": [
+    "~/Library/Caches/ru.keepcoder.Telegram/*"
+   ]
+  },
+  {
+   "id": "zoom",
+   "name": "Zoom",
+   "apps": [
+    "us.zoom.xos"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "zoom.us"
+   ],
+   "paths": [
+    "~/Library/Logs/zoom.us"
+   ]
+  },
+  {
+   "id": "teams",
+   "name": "Microsoft Teams",
+   "apps": [
+    "com.microsoft.teams2"
+   ],
+   "category": "browsersChat",
+   "processes": [
+    "MSTeams"
+   ],
+   "paths": [
+    "~/Library/Containers/com.microsoft.teams2/Data/Library/Caches/*"
+   ]
+  },
+  {
+   "id": "spotify",
+   "name": "Spotify",
+   "apps": [
+    "com.spotify.client"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "Spotify"
+   ],
+   "paths": [
+    "~/Library/Caches/com.spotify.client/*"
+   ]
+  },
+  {
+   "id": "vscode",
+   "name": "Visual Studio Code",
+   "apps": [
+    "com.microsoft.VSCode"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Code",
+    "Visual Studio Code"
+   ],
+   "paths": [
+    "~/Library/Caches/com.microsoft.VSCode/*",
+    "~/Library/Caches/com.microsoft.VSCode.ShipIt"
+   ],
+   "electron": [
+    "Code"
+   ]
+  },
+  {
+   "id": "cursor",
+   "name": "Cursor",
+   "apps": [
+    "com.todesktop.230313mzl4w4u92"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Cursor"
+   ],
+   "electron": [
+    "Cursor"
+   ]
+  },
+  {
+   "id": "windsurf",
+   "name": "Windsurf",
+   "apps": [
+    "com.exafunction.windsurf"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Windsurf"
+   ],
+   "electron": [
+    "Windsurf"
+   ]
+  },
+  {
+   "id": "antigravity",
+   "name": "Antigravity",
+   "apps": [
+    "com.google.antigravity"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Antigravity"
+   ],
+   "paths": [
+    "~/Library/Caches/com.google.antigravity"
+   ],
+   "electron": [
+    "Antigravity"
+   ]
+  },
+  {
+   "id": "antigravity-ide",
+   "name": "Antigravity IDE",
+   "apps": [
+    "com.google.antigravity-ide"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Antigravity IDE"
+   ],
+   "paths": [
+    "~/Library/Caches/com.google.antigravity-ide"
+   ],
+   "electron": [
+    "Antigravity IDE"
+   ]
+  },
+  {
+   "id": "kiro",
+   "name": "Kiro",
+   "apps": [
+    "dev.kiro.desktop"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Kiro"
+   ],
+   "electron": [
+    "Kiro"
+   ]
+  },
+  {
+   "id": "void",
+   "name": "Void",
+   "apps": [
+    "com.voideditor.editor"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Void"
+   ],
+   "electron": [
+    "Void"
+   ]
+  },
+  {
+   "id": "claude",
+   "name": "Claude",
+   "apps": [
+    "com.anthropic.claudefordesktop"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "Claude"
+   ],
+   "paths": [
+    "~/Library/Caches/com.anthropic.claudefordesktop.ShipIt"
+   ],
+   "electron": [
+    "Claude"
+   ]
+  },
+  {
+   "id": "opencode",
+   "name": "OpenCode",
+   "apps": [
+    "ai.opencode.desktop"
+   ],
+   "category": "devTools",
+   "processes": [
+    "OpenCode"
+   ],
+   "electron": [
+    "ai.opencode.desktop"
+   ]
+  },
+  {
+   "id": "local",
+   "name": "Local",
+   "apps": [
+    "com.getflywheel.lightning.local"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Local"
+   ],
+   "paths": [
+    "~/Library/Logs/local-lightning*.log"
+   ],
+   "electron": [
+    "Local"
+   ]
+  },
+  {
+   "id": "termius",
+   "name": "Termius",
+   "apps": [
+    "com.termius-dmg.mac"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "Termius"
+   ],
+   "electron": [
+    "Termius"
+   ]
+  },
+  {
+   "id": "docker",
+   "name": "Docker Desktop",
+   "apps": [
+    "com.docker.docker"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Docker Desktop",
+    "Docker"
+   ],
+   "electron": [
+    "Docker Desktop"
+   ]
+  },
+  {
+   "id": "postman",
+   "name": "Postman",
+   "apps": [
+    "com.postmanlabs.mac"
+   ],
+   "category": "devTools",
+   "processes": [
+    "Postman"
+   ],
+   "electron": [
+    "Postman"
+   ]
+  },
+  {
+   "id": "notion",
+   "name": "Notion",
+   "apps": [
+    "notion.id"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "Notion"
+   ],
+   "electron": [
+    "Notion"
+   ]
+  },
+  {
+   "id": "figma",
+   "name": "Figma",
+   "apps": [
+    "com.figma.Desktop"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "Figma"
+   ],
+   "electron": [
+    "Figma"
+   ]
+  },
+  {
+   "id": "android-studio",
+   "name": "Android Studio",
+   "apps": [
+    "com.google.android.studio"
+   ],
+   "category": "androidJS",
+   "processes": [
+    "studio",
+    "Android Studio"
+   ],
+   "paths": [
+    "~/Library/Caches/Google/AndroidStudio*",
+    "~/Library/Logs/Google/AndroidStudio*"
+   ],
+   "large": true
+  },
+  {
+   "id": "xcode",
+   "name": "Xcode",
+   "apps": [
+    "com.apple.dt.Xcode"
+   ],
+   "category": "xcodeIOS",
+   "processes": [
+    "Xcode"
+   ],
+   "paths": [
+    "~/Library/Developer/Xcode/DerivedData/*",
+    "~/Library/Caches/com.apple.dt.Xcode/*",
+    "~/Library/Developer/CoreSimulator/Caches/*"
+   ],
+   "large": true
+  },
+  {
+   "id": "jetbrains",
+   "name": "JetBrains IDEs",
+   "apps": [
+    "com.jetbrains.intellij",
+    "com.jetbrains.intellij.ce",
+    "com.jetbrains.pycharm",
+    "com.jetbrains.pycharm.ce",
+    "com.jetbrains.WebStorm",
+    "com.jetbrains.PhpStorm"
+   ],
+   "category": "devTools",
+   "processes": [
+    "idea",
+    "pycharm",
+    "webstorm",
+    "phpstorm"
+   ],
+   "paths": [
+    "~/Library/Caches/JetBrains/*",
+    "~/Library/Logs/JetBrains/*"
+   ],
+   "large": true
+  },
+  {
+   "id": "obs",
+   "name": "OBS",
+   "apps": [
+    "com.obsproject.obs-studio"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "OBS"
+   ],
+   "paths": [
+    "~/Library/Logs/obs-studio"
+   ]
+  },
+  {
+   "id": "npm",
+   "name": "npm",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "npm",
+    "npx"
+   ],
+   "paths": [
+    "~/.npm/_cacache",
+    "~/.npm/_npx",
+    "~/.npm/_logs"
+   ],
+   "large": true
+  },
+  {
+   "id": "yarn",
+   "name": "Yarn",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "yarn"
+   ],
+   "paths": [
+    "~/Library/Caches/Yarn/*",
+    "~/.yarn/berry/cache"
+   ],
+   "large": true
+  },
+  {
+   "id": "pnpm",
+   "name": "pnpm",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "pnpm"
+   ],
+   "paths": [
+    "~/Library/Caches/pnpm/*"
+   ],
+   "large": true
+  },
+  {
+   "id": "gradle",
+   "name": "Gradle",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "java",
+    "gradle*",
+    "studio",
+    "Android Studio"
+   ],
+   "paths": [
+    "~/.gradle/caches/*",
+    "~/.gradle/daemon/*/*.log"
+   ],
+   "large": true
+  },
+  {
+   "id": "node-gyp",
+   "name": "node-gyp",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "node-gyp"
+   ],
+   "paths": [
+    "~/Library/Caches/node-gyp"
+   ],
+   "large": false
+  },
+  {
+   "id": "expo",
+   "name": "Expo",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [],
+   "paths": [
+    "~/.expo/schema-cache",
+    "~/.expo/native-modules-cache",
+    "~/Library/Caches/eas-cli"
+   ],
+   "large": false
+  },
+  {
+   "id": "homebrew",
+   "name": "Homebrew",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "brew"
+   ],
+   "paths": [
+    "~/Library/Caches/Homebrew/*",
+    "~/Library/Logs/Homebrew"
+   ],
+   "large": false
+  },
+  {
+   "id": "pip",
+   "name": "pip",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "pip",
+    "pip3"
+   ],
+   "paths": [
+    "~/Library/Caches/pip/*"
+   ],
+   "large": true
+  },
+  {
+   "id": "composer",
+   "name": "Composer",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "composer"
+   ],
+   "paths": [
+    "~/Library/Caches/composer",
+    "~/.composer/cache"
+   ],
+   "large": false
+  },
+  {
+   "id": "prisma",
+   "name": "Prisma",
+   "apps": [],
+   "category": "devTools",
+   "processes": [],
+   "paths": [
+    "~/.cache/prisma",
+    "~/Library/Caches/prisma-nodejs"
+   ],
+   "large": false
+  },
+  {
+   "id": "firebase",
+   "name": "Firebase CLI",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "firebase"
+   ],
+   "paths": [
+    "~/.cache/firebase"
+   ],
+   "large": true
+  },
+  {
+   "id": "cocoapods",
+   "name": "CocoaPods",
+   "apps": [],
+   "category": "xcodeIOS",
+   "processes": [
+    "pod"
+   ],
+   "paths": [
+    "~/Library/Caches/CocoaPods/*"
+   ],
+   "large": true
+  },
+  {
+   "id": "swiftpm",
+   "name": "Swift packages",
+   "apps": [],
+   "category": "xcodeIOS",
+   "processes": [
+    "swift-build"
+   ],
+   "paths": [
+    "~/Library/Caches/org.swift.swiftpm/*"
+   ],
+   "large": true
+  },
+  {
+   "id": "playwright",
+   "name": "Playwright browsers",
+   "apps": [],
+   "category": "devTools",
+   "processes": [],
+   "paths": [
+    "~/Library/Caches/ms-playwright/*"
+   ],
+   "large": true
+  },
+  {
+   "id": "wpcli",
+   "name": "WP-CLI",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "wp"
+   ],
+   "paths": [
+    "~/.wp-cli/cache/*"
+   ],
+   "large": false
+  }
+ ]
+}

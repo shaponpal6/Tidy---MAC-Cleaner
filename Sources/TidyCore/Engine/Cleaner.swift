@@ -17,22 +17,6 @@ public struct CleanResult: Sendable {
     public var dryRun: Bool { entry.dryRun }
 }
 
-/// A file the user hand-picked in Large Files, Duplicates or Apps.
-public struct PickedFile: Sendable, Hashable, Identifiable {
-    public var id: URL { url }
-    public let url: URL
-    public let title: String
-    public let bytes: Int64
-    public let identity: FileIdentity?
-
-    public init(url: URL, title: String? = nil, bytes: Int64, identity: FileIdentity?) {
-        self.url = url
-        self.title = title ?? url.lastPathComponent
-        self.bytes = bytes
-        self.identity = identity
-    }
-}
-
 /// The only code in Tidy that removes files. Every item passes the
 /// PathValidator and its rule's checks immediately before removal.
 public struct Cleaner: Sendable {
@@ -40,9 +24,9 @@ public struct Cleaner: Sendable {
     public let rules: [any JunkRule]
     public let history: HistoryStore
 
-    public init(env: TidyEnvironment, rules: [any JunkRule] = RuleCatalog.all, history: HistoryStore) {
+    public init(env: TidyEnvironment, rules: [any JunkRule]? = nil, history: HistoryStore) {
         self.env = env
-        self.rules = rules
+        self.rules = rules ?? RuleCatalog.rules(env: env)
         self.history = history
     }
 
@@ -86,6 +70,8 @@ public struct Cleaner: Sendable {
             } catch {
                 skip((error as? PathViolation)?.description ?? error.localizedDescription); continue
             }
+            // Whatever the rule says, only cache places are ever removed.
+            guard CacheGuard.permits(target, env: env) else { skip("Not a cache folder, so Tidy leaves it".tr); continue }
             guard rule.stillMatches(target, ctx: ctx) else { skip("No longer matches its rule".tr); continue }
             let newest = rule.needsFreshAgeCheck ? FileSizer.measure(target).newestModification : item.newestModification
             if let reason = rule.blockReason(for: target, newestModification: newest, ctx: ctx) { skip(reason); continue }
@@ -122,63 +108,6 @@ public struct Cleaner: Sendable {
         progress(items.count, items.count, "")
         return await finish(origin: origin, dryRun: settings.dryRun, done: done, skipped: skipped,
                             freed: freed, trashed: trashed, before: before)
-    }
-
-    // MARK: Hand-picked files (Large Files, Duplicates, Apps): Trash only
-
-    /// `extraCheck` runs right before each item is trashed (Duplicates uses
-    /// it to confirm the copy being kept still exists).
-    public func trash(_ files: [PickedFile], origin: CleanOrigin, context: DeletionContext,
-                      settings: TidySettings,
-                      extraCheck: @escaping @Sendable (URL) -> String? = { _ in nil },
-                      progress: @escaping @Sendable (Int, Int, String) -> Void = { _, _, _ in }) async -> CleanResult {
-        let validator = PathValidator(env: env, allowlist: [], exclusions: settings.exclusionURLs)
-        let open = env.isLive ? OpenFilesSnapshot.capture() : .empty
-        var done: [HistoryItem] = []
-        var skipped: [SkippedItem] = []
-        var trashed: Int64 = 0
-
-        // Only these contexts are valid here; the safe/review contexts are
-        // for rule-based cleaning and never reach this function.
-        switch context {
-        case .userPicked, .appRemoval, .explorer: break
-        case .safeClean, .reviewClean:
-            let skippedAll = files.map { SkippedItem(title: $0.title, path: $0.url.path, reason: "Wrong context") }
-            return await finish(origin: origin, dryRun: settings.dryRun, done: [], skipped: skippedAll,
-                                freed: 0, trashed: 0, before: nil)
-        }
-
-        for (index, file) in files.enumerated() {
-            progress(index, files.count, file.title)
-            func skip(_ reason: String) { skipped.append(SkippedItem(title: file.title, path: file.url.path, reason: reason)) }
-            if Task.isCancelled { skip("Cancelled".tr); continue }
-            if CleanGate.isLocked && !settings.dryRun { skip(CleanGate.reason); continue }
-            let target: URL
-            do {
-                target = try validator.validate(file.url, context: context, expectedIdentity: file.identity)
-            } catch {
-                skip((error as? PathViolation)?.description ?? error.localizedDescription); continue
-            }
-            if open.anyOpen(at: target) { skip("The file is open".tr); continue }
-            if let reason = extraCheck(target) { skip(reason); continue }
-            var record = HistoryItem(title: file.title, originalPath: target.path, trashPath: nil,
-                                     mode: .trash, bytes: file.bytes, category: nil)
-            if settings.dryRun {
-                done.append(record); trashed += file.bytes; continue
-            }
-            do {
-                var resulting: NSURL?
-                try FileManager.default.trashItem(at: target, resultingItemURL: &resulting)
-                record.trashPath = (resulting as URL?)?.path
-                trashed += file.bytes
-                done.append(record)
-            } catch {
-                skip(error.localizedDescription)
-            }
-        }
-        progress(files.count, files.count, "")
-        return await finish(origin: origin, dryRun: settings.dryRun, done: done, skipped: skipped,
-                            freed: 0, trashed: trashed, before: nil)
     }
 
     private func finish(origin: CleanOrigin, dryRun: Bool, done: [HistoryItem], skipped: [SkippedItem],

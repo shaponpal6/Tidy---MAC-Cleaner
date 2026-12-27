@@ -14,15 +14,13 @@ struct DashboardView: View {
                 DryRunBanner()
                 if !model.hasFullDiskAccess { accessCard }
                 hero
-                quickActions
-                usageCard
+                safetyCard
                 historyCard
             }
             .padding(Tokens.Space.m)
         }
         .task {
             await model.refreshDisk()
-            if model.usage.isEmpty { await model.loadUsage() }
             withAnimation(Tokens.Motion.fill(reduceMotion)) { ringFraction = model.disk?.usedFraction ?? 0 }
         }
     }
@@ -39,7 +37,7 @@ struct DashboardView: View {
         if let report = model.report, report.safelyFreeable > 0 {
             return String(localized: "Tidy found \(ByteFormat.string(report.safelyFreeable)) you can safely remove.")
         }
-        return f > 0.8 ? "A quick scan shows what you can safely remove.".tr : "Run a scan any time to keep it that way.".tr
+        return f > 0.8 ? "A scan shows which caches you can safely remove.".tr : "Run a scan any time to keep it that way.".tr
     }
 
     private var hero: some View {
@@ -68,12 +66,16 @@ struct DashboardView: View {
                     }
                 }
                 HStack(spacing: Tokens.Space.s) {
-                    scanButton(.regular, title: "Quick Scan".tr, symbol: "bolt.fill", tint: .blue)
-                    scanButton(.advanced, title: "Deep Scan".tr, symbol: "sparkle.magnifyingglass", tint: .purple)
+                    Button {
+                        model.selection = .smartScan
+                        if !model.isScanning { model.startScan() }
+                    } label: { Label("Scan Caches", systemImage: "sparkle.magnifyingglass") }
+                        .buttonStyle(.tidy(large: true))
+                        .disabled(model.isScanning)
+                    Button { model.selection = .performance } label: { Label("Speed up my Mac".tr, systemImage: "speedometer") }
+                        .buttonStyle(.tidy(.secondary, large: true))
                 }
-                .padding(.top, Tokens.Space.xxs)
-                Text("Quick: temporary files and logs. Deep: everything Tidy can find, you pick.")
-                    .font(.caption).foregroundStyle(.secondary)
+                .padding(.top, Tokens.Space.xs)
             }
             Spacer(minLength: 0)
         }
@@ -85,85 +87,29 @@ struct DashboardView: View {
         .accessibilityElement(children: .contain)
     }
 
-    private func scanButton(_ mode: ScanMode, title: String, symbol: String, tint: Color) -> some View {
-        Button {
-            model.selection = .smartScan
-            if !model.isScanning { model.startScan(mode) }
-        } label: {
-            Label(title.tr, systemImage: symbol).font(.headline).padding(.horizontal, Tokens.Space.xs)
-        }
-        .buttonStyle(.borderedProminent).tint(tint).controlSize(.extraLarge)
-        .disabled(model.isScanning)
-    }
-
     private var ringTint: Color {
         ringFraction > 0.9 ? Tokens.Palette.danger : (ringFraction > 0.8 ? Tokens.Palette.review : Tokens.Palette.accent)
     }
 
-    private var quickActions: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            Text("What would you like to do?").font(.title3.weight(.semibold))
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: Tokens.Space.s)], spacing: Tokens.Space.s) {
-                tile(.smartScan, "Clean junk files".tr, "Temporary files, old logs and leftovers".tr)
-                tile(.largeFiles, "Find big files".tr, "See what is taking the most room".tr)
-                tile(.apps, "Remove apps".tr, "Uninstall apps completely, with their leftovers".tr)
-                tile(.duplicates, "Find duplicates".tr, "Copies of the same file".tr)
-                tile(.downloads, "Tidy Downloads".tr, "Old installers and files you forgot".tr)
-                tile(.performance, "Speed up my Mac".tr, "See what slows it down".tr)
-            }
-        }
-    }
-
-    private func tile(_ section: SidebarSection, _ title: String, _ subtitle: String) -> some View {
-        QuickTile(title: title, subtitle: subtitle, symbol: section.symbol, color: section.color) {
-            model.selection = section
-        }
-    }
-
-    private var usageCard: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s) {
-            HStack {
-                Text("What is using your space").font(.headline)
-                Spacer()
-                if model.usageLoading { ProgressView().controlSize(.small) }
-                Button("Refresh") { model.usage = []; Task { await model.loadUsage() } }.disabled(model.usageLoading)
-            }
-            if model.usage.isEmpty && !model.usageLoading {
-                Text("Measuring…").foregroundStyle(.secondary)
-            }
-            let total = max(1, model.usage.reduce(Int64(0)) { $0 + $1.bytes })
-            GeometryReader { geo in
-                HStack(spacing: 2) {
-                    ForEach(model.usage) { slice in
-                        RoundedRectangle(cornerRadius: 3)
-                            .fill(slice.color)
-                            .frame(width: max(2, geo.size.width * CGFloat(slice.bytes) / CGFloat(total)))
-                    }
-                }
-            }
-            .frame(height: 14)
-            .accessibilityHidden(true)
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 230), spacing: Tokens.Space.s, alignment: .leading)],
-                      alignment: .leading, spacing: Tokens.Space.s) {
-                ForEach(model.usage) { slice in
-                    HStack(spacing: Tokens.Space.s) {
-                        IconTile(symbol: slice.symbol, color: slice.color, size: 32)
-                        VStack(alignment: .leading, spacing: 1) {
-                            Text(slice.name.tr).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                                .minimumScaleFactor(0.85)
-                            Text(ByteFormat.string(slice.bytes)).font(.headline).monospacedDigit()
-                        }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(Tokens.Space.xs)
-                    .background(RoundedRectangle(cornerRadius: 10, style: .continuous).fill(slice.color.opacity(0.08)))
-                    .help(slice.id == "system" ? "macOS itself, temporary memory files, other users and anything Tidy is not allowed to read." : slice.name)
-                    .accessibilityElement(children: .combine)
-                }
-            }
+    /// What Tidy looks at, and what it never touches.
+    private var safetyCard: some View {
+        HStack(alignment: .top, spacing: Tokens.Space.l) {
+            promise("sparkles", .blue, "Only caches".tr, "Temporary copies your apps and tools make again by themselves.".tr)
+            promise("lock.shield.fill", .green, "Your files stay".tr, "Documents, projects, downloads and app settings are never looked at.".tr)
         }
         .tidyCard()
-        .animation(Tokens.Motion.ease(reduceMotion), value: model.usage)
+    }
+
+    private func promise(_ symbol: String, _ color: Color, _ title: String, _ text: String) -> some View {
+        HStack(alignment: .top, spacing: Tokens.Space.s) {
+            IconTile(symbol: symbol, color: color, size: 40)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(title).font(.headline)
+                Text(text).font(.callout).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 0)
+        }
+        .frame(maxWidth: .infinity)
     }
 
     private var historyCard: some View {
@@ -195,7 +141,7 @@ struct DashboardView: View {
         HStack {
             Label("Full Disk Access is off, so some folders can't be measured.", systemImage: "lock")
             Spacer()
-            Button("Set Up") { model.showOnboarding = true }
+            Button("Set Up") { model.showOnboarding = true }.buttonStyle(.tidy)
         }
         .tidyCard()
     }

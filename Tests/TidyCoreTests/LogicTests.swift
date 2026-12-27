@@ -75,39 +75,6 @@ final class SettingsTests: XCTestCase {
     }
 }
 
-final class DuplicateSelectionTests: XCTestCase {
-    func group(_ paths: [String]) -> DuplicateGroup {
-        DuplicateGroup(id: "h", files: paths.enumerated().map { i, p in
-            DuplicateFile(url: URL(fileURLWithPath: p), bytes: 10,
-                          modified: Date(timeIntervalSince1970: Double(i)), identity: nil)
-        })
-    }
-
-    func testCannotSelectEveryCopy() {
-        let g = group(["/Users/a/1", "/Users/a/2"])
-        XCTAssertThrowsError(try DuplicateFinder.validate(selection: Set(g.files.map(\.url)), groups: [g]))
-        XCTAssertNoThrow(try DuplicateFinder.validate(selection: [g.files[1].url], groups: [g]))
-    }
-
-    func testOldestIsSuggestedKeeper() {
-        let g = group(["/Users/a/old", "/Users/a/new"])
-        XCTAssertEqual(g.suggestedKeeper?.url.path, "/Users/a/old")
-        XCTAssertEqual(g.reclaimable, 10)
-    }
-
-    func testDuplicateScanFindsIdenticalFiles() async throws {
-        let box = try Sandbox()
-        defer { box.cleanup() }
-        try box.file("Documents/a.bin", bytes: 200_000)
-        try box.file("Documents/copy/a.bin", bytes: 200_000)
-        try box.file("Documents/different.bin", bytes: 199_999)
-        let groups = try await DuplicateFinder(env: box.env)
-            .scan(roots: [box.home.appendingPathComponent("Documents")], minimumBytes: 1, exclusions: [])
-        XCTAssertEqual(groups.count, 1)
-        XCTAssertEqual(groups.first?.files.count, 2)
-    }
-}
-
 final class PathPatternTests: XCTestCase {
     func testGlobMatchingIsCaseInsensitive() {
         XCTAssertTrue(PathPattern.match("*.xcarchive", "MyApp.XCARCHIVE"))
@@ -125,25 +92,6 @@ final class PathPatternTests: XCTestCase {
         try box.dir("Library/Caches/two")
         let urls = PathPattern("~/Library/Caches/*").expand(box.env)
         XCTAssertEqual(Set(urls.map(\.lastPathComponent)), ["one", "two"])
-    }
-}
-
-final class TreemapTests: XCTestCase {
-    func testLayoutFillsTheRectangle() {
-        let rect = TreemapRect(x: 0, y: 0, width: 400, height: 300)
-        let values: [Double] = [50, 25, 12, 8, 5]
-        let rects = Treemap.layout(values: values, in: rect)
-        XCTAssertEqual(rects.count, values.count)
-        let area = rects.reduce(0) { $0 + $1.width * $1.height }
-        XCTAssertEqual(area, 400 * 300, accuracy: 1)
-        for r in rects {
-            XCTAssertGreaterThanOrEqual(r.x, -0.001)
-            XCTAssertLessThanOrEqual(r.x + r.width, 400.001)
-        }
-    }
-
-    func testEmpty() {
-        XCTAssertTrue(Treemap.layout(values: [], in: TreemapRect(x: 0, y: 0, width: 10, height: 10)).isEmpty)
     }
 }
 

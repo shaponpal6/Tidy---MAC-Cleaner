@@ -54,10 +54,8 @@ public struct Candidate: Sendable {
 
 public struct RuleOutput: Sendable {
     public var candidates: [Candidate] = []
-    public var folderRequest: FolderRequest?
-    public init(candidates: [Candidate] = [], folderRequest: FolderRequest? = nil) {
+    public init(candidates: [Candidate] = []) {
         self.candidates = candidates
-        self.folderRequest = folderRequest
     }
 }
 
@@ -283,10 +281,6 @@ public struct PathRule: JunkRule {
     public var allowsPersonalFolder = false
     public var forbiddenComponents: [String] = []
     public var deletionOverride: DeletionMode?
-    /// For apps that let users move their cache: if no pattern root exists
-    /// but one of these app globs is installed, ask the user for the folder.
-    public var locate: (apps: [String], appName: String, hint: String)?
-
     public init(id: String, category: CategoryID, title: String, tier: Tier,
                 explanation: Explanation, patterns: [String]) {
         self.id = id
@@ -299,31 +293,15 @@ public struct PathRule: JunkRule {
 
     public var needsFreshAgeCheck: Bool { minimumAge > 0 }
 
-    private func customFolder(_ settings: TidySettings) -> URL? {
-        settings.customCacheFolders[id].map { URL(fileURLWithPath: $0) }
-    }
-
-    private func effectivePatterns(_ settings: TidySettings) -> [PathPattern] {
-        var result = patterns
-        if let custom = customFolder(settings) { result.append(PathPattern(custom.path + "/*")) }
-        return result
-    }
-
     public func allowedRoots(env: TidyEnvironment, settings: TidySettings) -> [AllowedRoot] {
-        var roots = patterns.map {
+        patterns.map {
             AllowedRoot($0.root(env), allowsPersonalFolder: allowsPersonalFolder, forbiddenComponents: forbiddenComponents)
         }
-        if let custom = customFolder(settings) {
-            // A folder the user chose for this app's cache counts as a
-            // specifically identified cache path (safety rule 3).
-            roots.append(AllowedRoot(custom, allowsPersonalFolder: true, forbiddenComponents: forbiddenComponents))
-        }
-        return roots
     }
 
     public func candidates(_ ctx: ScanContext) throws -> RuleOutput {
         var found: [URL] = []
-        for pattern in effectivePatterns(ctx.settings) {
+        for pattern in patterns {
             try Task.checkCancellation()
             var matches = pattern.expand(ctx.env).filter { url in
                 !excludeNames.contains { PathPattern.match($0, url.lastPathComponent) }
@@ -332,14 +310,7 @@ public struct PathRule: JunkRule {
             if keepNewest > 0 { matches = dropNewest(matches) }
             found += matches
         }
-        var output = RuleOutput(candidates: found.map { Candidate(url: $0, subtitle: prettyParent($0, ctx.env)) })
-        if found.isEmpty, let locate, customFolder(ctx.settings) == nil {
-            let rootsExist = patterns.contains { FileManager.default.fileExists(atPath: $0.root(ctx.env).path) }
-            if !rootsExist && AppLocator.isInstalled(any: locate.apps, env: ctx.env) {
-                output.folderRequest = FolderRequest(ruleID: id, appName: locate.appName, hint: locate.hint)
-            }
-        }
-        return output
+        return RuleOutput(candidates: found.map { Candidate(url: $0, title: title, subtitle: prettyParent($0, ctx.env)) })
     }
 
     public func tier(for url: URL, size: Int64) -> Tier {
@@ -371,7 +342,7 @@ public struct PathRule: JunkRule {
 
     public func stillMatches(_ url: URL, ctx: ScanContext) -> Bool {
         guard !excludeNames.contains(where: { PathPattern.match($0, url.lastPathComponent) }) else { return false }
-        return effectivePatterns(ctx.settings).contains { $0.matchesResolvingRoot(url, env: ctx.env) }
+        return patterns.contains { $0.matchesResolvingRoot(url, env: ctx.env) }
     }
 
     private func dropNewest(_ urls: [URL]) -> [URL] {
@@ -397,26 +368,5 @@ enum AgeText {
         if interval >= 86_400 { return "\(Int(interval / 86_400)) d" }
         if interval >= 3_600 { return "\(Int(interval / 3_600)) h" }
         return "\(Int(interval / 60)) min"
-    }
-}
-
-/// Finds installed apps by name glob, in the Applications folders.
-public enum AppLocator {
-    public static func isInstalled(any globs: [String], env: TidyEnvironment) -> Bool {
-        let fm = FileManager.default
-        for folder in env.applicationFolders {
-            guard let names = try? fm.contentsOfDirectory(atPath: folder.path) else { continue }
-            for name in names {
-                if globs.contains(where: { PathPattern.match($0, name) }) { return true }
-                // Adobe installs into a vendor folder: /Applications/Adobe Premiere Pro 2025/...
-                let sub = folder.appendingPathComponent(name)
-                if PathPattern.isRealDirectory(sub), !name.hasSuffix(".app"),
-                   let inner = try? fm.contentsOfDirectory(atPath: sub.path),
-                   inner.contains(where: { innerName in globs.contains { PathPattern.match($0, innerName) } }) {
-                    return true
-                }
-            }
-        }
-        return false
     }
 }

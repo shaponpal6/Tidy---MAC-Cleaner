@@ -219,25 +219,15 @@ public struct JunkItem: Identifiable, Codable, Sendable, Hashable {
 
 /// A rule could not find an app's cache folder (it may have been moved in
 /// the app's settings), so the user is asked to choose it.
-public struct FolderRequest: Codable, Sendable, Hashable, Identifiable {
-    public var id: String { ruleID }
-    public let ruleID: String
-    public let appName: String
-    public let hint: String
-}
-
-/// Everything one Smart Scan found.
 public struct ScanReport: Sendable, Codable {
     public var items: [JunkItem]
-    public var folderRequests: [FolderRequest]
     public var unreadableLocations: [String]
     public var startedAt: Date
     public var finishedAt: Date
 
-    public init(items: [JunkItem], folderRequests: [FolderRequest], unreadableLocations: [String],
+    public init(items: [JunkItem], unreadableLocations: [String],
                 startedAt: Date, finishedAt: Date) {
         self.items = items
-        self.folderRequests = folderRequests
         self.unreadableLocations = unreadableLocations
         self.startedAt = startedAt
         self.finishedAt = finishedAt

@@ -1,9 +1,10 @@
 import AppKit
+import ServiceManagement
 import SwiftUI
 import TidyCore
 
 enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
-    case dashboard, smartScan, performance, monitor, largeFiles, diskMap, appData, downloads, devTools, admin, storageAudit, duplicates, apps, guide, history, settings
+    case dashboard, smartScan, performance, monitor, history, settings
     var id: String { rawValue }
 
     var title: String {
@@ -12,16 +13,6 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         case .smartScan: "Scan & Clean".tr
         case .performance: "Speed".tr
         case .monitor: "Trends".tr
-        case .largeFiles: "Big Files".tr
-        case .diskMap: "Storage Map".tr
-        case .appData: "Apps' Hidden Data".tr
-        case .downloads: "Downloads".tr
-        case .devTools: "Developer Extras".tr
-        case .admin: "System Files".tr
-        case .storageAudit: "Storage Report".tr
-        case .duplicates: "Duplicate Files".tr
-        case .apps: "Uninstall Apps".tr
-        case .guide: "Help".tr
         case .history: "History".tr
         case .settings: "Settings".tr
         }
@@ -33,16 +24,6 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         case .smartScan: "sparkles"
         case .performance: "speedometer"
         case .monitor: "chart.line.uptrend.xyaxis"
-        case .largeFiles: "doc.text.magnifyingglass"
-        case .diskMap: "square.grid.3x3.square"
-        case .appData: "externaldrive.badge.person.crop"
-        case .downloads: "arrow.down.circle"
-        case .devTools: "wrench.and.screwdriver"
-        case .admin: "lock.shield"
-        case .storageAudit: "list.bullet.rectangle.portrait"
-        case .duplicates: "plus.square.on.square"
-        case .apps: "app.badge"
-        case .guide: "book"
         case .history: "clock.arrow.circlepath"
         case .settings: "gearshape"
         }
@@ -52,11 +33,7 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
     /// page opens, and again when the user returns from System Settings.
     var requiredPermissions: [TidyPermission] {
         switch self {
-        case .smartScan, .storageAudit, .apps: [.fullDiskAccess]
-        case .downloads: [.fullDiskAccess, .downloads]
-        case .appData: [.fullDiskAccess]
-        case .largeFiles, .duplicates, .diskMap: [.fullDiskAccess, .desktop, .documents, .downloads]
-        case .dashboard: [.fullDiskAccess]
+        case .dashboard, .smartScan: [.fullDiskAccess]
         default: []
         }
     }
@@ -82,15 +59,6 @@ enum ScanSort: String, CaseIterable, Identifiable {
     }
 }
 
-/// Usage of the disk by broad category, for the Dashboard.
-struct UsageSlice: Identifiable, Hashable {
-    let id: String
-    let name: String
-    let symbol: String
-    let bytes: Int64
-    let color: Color
-}
-
 @Observable
 @MainActor
 final class AppModel {
@@ -113,7 +81,6 @@ final class AppModel {
     var canGoBack: Bool {
         switch selection {
         case .smartScan where phase == .done || (phase == .results && openCategory != nil): true
-        case .diskMap where diskMap.path.count > 1: true
         default: !backStack.isEmpty
         }
     }
@@ -121,7 +88,6 @@ final class AppModel {
     func goBack() {
         if selection == .smartScan && phase == .done { backToResults() }
         else if selection == .smartScan && phase == .results && openCategory != nil { openCategory = nil }
-        else if selection == .diskMap && diskMap.path.count > 1 { diskMap.go(to: diskMap.path.count - 2) }
         else if let previous = backStack.popLast() {
             goingBack = true
             selection = previous
@@ -147,8 +113,6 @@ final class AppModel {
     }
     var disk: DiskInfo?
     var freeSpaceSamples: [FreeSpaceSample] = []
-    var usage: [UsageSlice] = []
-    var usageLoading = false
     var hasFullDiskAccess = FullDiskAccess.isGranted()
     var showOnboarding = false
     static let welcomeDoneKey = "welcomeDone"
@@ -156,21 +120,6 @@ final class AppModel {
     // Smart Scan
     var phase: ScanPhase = .idle
     /// Regular or Advanced. Rescans (after quitting an app) keep the mode.
-    var scanMode: ScanMode = .regular
-    /// Large folders a Deep Scan does not remove, so no space is unexplained.
-    var bigPlaces: [BigPlace] = []
-    var measuringBigPlaces = false
-
-    func loadBigPlaces() {
-        guard !measuringBigPlaces else { return }
-        measuringBigPlaces = true
-        let env = self.env
-        Task { [weak self] in
-            let found = await Task.detached(priority: .utility) { BigPlaces.measure(env: env) }.value
-            self?.bigPlaces = found
-            self?.measuringBigPlaces = false
-        }
-    }
     var currentRule = ""
     var currentPath = ""
     var liveItems: [JunkItem] = []
@@ -192,16 +141,35 @@ final class AppModel {
     var historyEntries: [HistoryEntry] = []
     var errorMessage: String?
 
-    let largeFiles: LargeFilesModel
-    let duplicates: DuplicatesModel
-    let apps: AppsModel
-    let guide: GuideModel
-    let diskMap: DiskMapModel
-    let audit: AuditModel
-    let appData: AppDataModel
-    let downloads: DownloadsModel
-    let devTools: DevToolsModel
-    let admin: AdminModel
+    var launchAtLogin = SMAppService.mainApp.status == .enabled
+
+    /// Registers Tidy as a login item. macOS shows its own notice.
+    func setLaunchAtLogin(_ on: Bool) {
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            NSLog("Tidy: login item change failed: \(error.localizedDescription)")
+        }
+        launchAtLogin = SMAppService.mainApp.status == .enabled
+    }
+
+    /// Puts back everything one clean moved to the Trash.
+    func putBack(_ entry: HistoryEntry) {
+        let items = entry.items.filter { $0.trashPath != nil && !$0.restored }
+        Task { [weak self] in
+            var failed = 0
+            for item in items {
+                do { try await self?.history.restore(entryID: entry.id, itemID: item.id) } catch { failed += 1 }
+            }
+            guard let self else { return }
+            await self.loadHistory()
+            await self.refreshDisk()
+            self.errorMessage = failed == 0
+                ? String(localized: "Put back \(items.count) item\(plural(items.count)) from the Trash.")
+                : String(localized: "Put back \(items.count - failed). \(failed) could not be restored; look in the Trash.")
+        }
+    }
+
     let performance: PerformanceModel
     let monitor: MonitorModel
     let license: LicenseModel
@@ -212,16 +180,6 @@ final class AppModel {
         history = HistoryStore(env: env)
         freeSpaceHistory = FreeSpaceHistory(env: env)
         settings = SettingsStore(env: env).load()
-        largeFiles = LargeFilesModel(env: env)
-        duplicates = DuplicatesModel(env: env)
-        apps = AppsModel(env: env)
-        guide = GuideModel(env: env)
-        diskMap = DiskMapModel(env: env)
-        audit = AuditModel(env: env)
-        appData = AppDataModel(env: env)
-        downloads = DownloadsModel(env: env)
-        devTools = DevToolsModel(env: env)
-        admin = AdminModel(env: env)
         performance = PerformanceModel(env: env)
         monitor = MonitorModel(env: env)
         license = LicenseModel(env: env)
@@ -252,67 +210,11 @@ final class AppModel {
         missingPermissions = PermissionCenter.missing(selection.requiredPermissions)
     }
 
-    func loadUsage() async {
-        guard !usageLoading, usage.isEmpty else { return }
-        usageLoading = true
-        defer { usageLoading = false }
-        let home = env.home
-        let groups: [(String, String, String, [URL], Color)] = [
-            ("apps", "Apps", "app", [URL(fileURLWithPath: "/Applications"), home.appendingPathComponent("Applications")], .blue),
-            ("docs", "Documents", "doc", ["Documents", "Desktop"].map { home.appendingPathComponent($0) }, .indigo),
-            ("downloads", "Downloads", "arrow.down.circle", [home.appendingPathComponent("Downloads")], .teal),
-            ("media", "Photos, Music & Movies", "photo", ["Pictures", "Music", "Movies"].map { home.appendingPathComponent($0) }, .pink),
-            ("dev", "Developer", "hammer", ["Library/Developer", "Library/Android", ".gradle", ".npm", ".android", ".ollama"]
-                .map { home.appendingPathComponent($0) }, .orange),
-            ("library", "App data (~/Library)", "folder", [home.appendingPathComponent("Library")], .purple)
-        ]
-        // Everything else in the home folder (project folders, backups, other
-        // hidden folders), so it is not wrongly counted as macOS.
-        let counted: Set<String> = ["Applications", "Documents", "Desktop", "Downloads", "Pictures", "Music",
-                                    "Movies", "Library", ".gradle", ".npm", ".android", ".ollama", ".Trash"]
-        let others = ((try? FileManager.default.contentsOfDirectory(atPath: home.path)) ?? [])
-            .filter { !counted.contains($0) }
-            .map { home.appendingPathComponent($0) }
-        let allGroups = groups + [("projects", "Projects & other folders", "folder.badge.gearshape", others, Color.green),
-                                  ("trash", "Trash", "trash", [home.appendingPathComponent(".Trash")], Color.brown)]
-        var slices: [UsageSlice] = []
-        await withTaskGroup(of: UsageSlice.self) { group in
-            for (id, name, symbol, urls, color) in allGroups {
-                group.addTask {
-                    let ledger = FileSizer.Ledger()
-                    var total: Int64 = 0
-                    for url in urls where FileManager.default.fileExists(atPath: url.path) {
-                        total += FileSizer.measure(url, ledger: ledger).bytes
-                    }
-                    return UsageSlice(id: id, name: name.tr, symbol: symbol, bytes: total, color: color)
-                }
-            }
-            for await slice in group { slices.append(slice) }
-        }
-        // ~/Library includes Developer; avoid counting it twice.
-        if let dev = slices.first(where: { $0.id == "dev" }), let libIndex = slices.firstIndex(where: { $0.id == "library" }) {
-            let devInLibrary = ["Library/Developer", "Library/Android"].reduce(Int64(0)) { sum, rel in
-                sum + FileSizer.measure(home.appendingPathComponent(rel)).bytes
-            }
-            let lib = slices[libIndex]
-            slices[libIndex] = UsageSlice(id: lib.id, name: lib.name, symbol: lib.symbol,
-                                          bytes: max(0, lib.bytes - min(devInLibrary, dev.bytes)), color: lib.color)
-        }
-        if let disk {
-            let known = slices.reduce(Int64(0)) { $0 + $1.bytes }
-            slices.append(UsageSlice(id: "system", name: "macOS & system files".tr, symbol: "gearshape.2",
-                                     bytes: max(0, disk.used - known), color: .gray))
-        }
-        usage = slices.filter { $0.bytes > 0 }.sorted { $0.bytes > $1.bytes }
-    }
-
     // MARK: Smart Scan
 
     var isScanning: Bool { phase == .scanning }
 
-    func startScan(_ mode: ScanMode? = nil) {
-        if let mode { scanMode = mode }
-        let mode = scanMode
+    func startScan() {
         guard phase != .scanning && phase != .cleaning else { return }
         scanTask?.cancel()
         phase = .scanning
@@ -327,18 +229,16 @@ final class AppModel {
         scanTask = Task { [weak self] in
             do {
                 let result = try await Task.detached(priority: .userInitiated) {
-                    try await engine.scan(settings: settings, mode: mode) { event in
+                    try await engine.scan(settings: settings) { event in
                         Task { @MainActor [weak self] in self?.handle(event) }
                     }
                 }.value
                 guard let self else { return }
                 self.report = result
                 self.liveItems = result.items
-                // Regular: Safe items are pre-ticked (still removed only when you press Remove).
-                // Advanced: nothing is ticked; you pick one by one.
-                self.selectedIDs = mode == .advanced ? [] : Set(result.items.filter { $0.tier == .safe && $0.isCleanable }.map(\.id))
+                // Safe items come ticked; they are removed only when you press Remove.
+                self.selectedIDs = Set(result.items.filter { $0.tier == .safe && $0.isCleanable }.map(\.id))
                 self.phase = .results
-                if mode == .advanced { self.loadBigPlaces() } else { self.bigPlaces = [] }
             } catch {
                 guard let self else { return }
                 self.phase = self.report == nil ? .idle : .results
@@ -365,8 +265,6 @@ final class AppModel {
             }
         case .found(let item):
             liveItems.append(item)
-        case .folderRequest:
-            break
         }
     }
 
@@ -541,39 +439,6 @@ final class AppModel {
         liveItems = []
         selectedIDs = []
         lastResult = nil
-    }
-
-    // MARK: Folder requests
-
-    /// Lets the user point a rule at an app's cache folder.
-    func chooseFolder(for request: FolderRequest) {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.allowsMultipleSelection = false
-        panel.prompt = "Use This Cache Folder"
-        panel.message = String(localized: "Choose the cache folder for \(request.appName). \(request.hint)")
-        guard panel.runModal() == .OK, let url = panel.url else { return }
-        if let problem = Self.problemWithCacheFolder(url, env: env) {
-            errorMessage = problem
-            return
-        }
-        settings.customCacheFolders[request.ruleID] = url.path
-    }
-
-    static func problemWithCacheFolder(_ url: URL, env: TidyEnvironment) -> String? {
-        let path = url.standardizedFileURL
-        if path.path == env.home.path || env.personalFolders.contains(where: { $0.path == path.path }) {
-            return "Choose the cache folder itself, not a whole personal folder.".tr
-        }
-        let names = path.pathComponents.map { $0.lowercased() }
-        if names.contains("projects") || names.contains(".git") {
-            return "That folder holds projects. Choose the Cache folder instead.".tr
-        }
-        if !path.path.hasPrefix(env.home.path + "/") {
-            return "Choose a folder inside your home folder.".tr
-        }
-        return nil
     }
 
     // MARK: History

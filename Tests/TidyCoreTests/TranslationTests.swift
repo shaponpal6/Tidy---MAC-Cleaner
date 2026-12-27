@@ -29,10 +29,6 @@ final class TranslationTests: XCTestCase {
 
     func testEveryPlainNameIsTranslated() throws {
         let table = try bengali()
-        for entry in Array(PlainLanguage.rules.values) + Array(PlainLanguage.folders.values) {
-            XCTAssertNotNil(table[entry.title])
-            XCTAssertNotNil(table[entry.why])
-        }
         for category in CategoryID.allCases {
             XCTAssertNotNil(table[category.displayName])
             XCTAssertNotNil(table[category.summary])

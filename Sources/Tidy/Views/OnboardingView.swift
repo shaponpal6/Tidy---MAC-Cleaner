@@ -45,7 +45,7 @@ struct OnboardingView: View {
                 Button("Restart Tidy to change the language") { AppLanguage.restart() }
             }
             Spacer()
-            Button("Continue") { page = .access }.keyboardShortcut(.defaultAction)
+            Button("Continue") { page = .access }.buttonStyle(.tidy).keyboardShortcut(.defaultAction)
         }
     }
 
@@ -66,11 +66,11 @@ struct OnboardingView: View {
             Spacer()
             if model.hasFullDiskAccess {
                 Label("Access granted", systemImage: "checkmark.circle.fill").foregroundStyle(Tokens.Palette.safe)
-                Button(firstRun ? "Continue".tr : "Done".tr) { if firstRun { page = .start } else { dismiss() } }
+                Button(firstRun ? "Continue".tr : "Done".tr) { if firstRun { page = .start } else { dismiss() } }.buttonStyle(.tidy)
                     .keyboardShortcut(.defaultAction)
             } else {
-                Button("Check Again") { model.refreshFullDiskAccess() }
-                Button("Open System Settings") { NSWorkspace.shared.open(FullDiskAccess.settingsURL) }
+                Button("Check Again") { model.refreshFullDiskAccess() }.buttonStyle(.tidySecondary)
+                Button("Open System Settings") { NSWorkspace.shared.open(FullDiskAccess.settingsURL) }.buttonStyle(.tidySecondary)
                     .keyboardShortcut(.defaultAction)
             }
         }
@@ -88,12 +88,12 @@ struct OnboardingView: View {
         }
         .toggleStyle(.switch)
         HStack {
-            Button("Later") { finish() }
+            Button("Later") { finish() }.buttonStyle(.tidySecondary)
             Spacer()
-            Button("Start Quick Scan") {
+            Button("Scan Caches") {
                 finish()
                 model.selection = .smartScan
-                if !model.isScanning { model.startScan(.regular) }
+                if !model.isScanning { model.startScan() }
             }
             .keyboardShortcut(.defaultAction)
         }

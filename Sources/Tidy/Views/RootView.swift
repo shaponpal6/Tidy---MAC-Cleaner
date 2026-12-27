@@ -13,11 +13,8 @@ struct RootView: View {
                 Section {
                     ForEach([SidebarSection.dashboard, .smartScan, .performance, .monitor]) { row($0) }
                 }
-                Section("Free up space") {
-                    ForEach([SidebarSection.diskMap, .appData, .downloads, .devTools, .admin, .largeFiles, .storageAudit, .duplicates, .apps]) { row($0) }
-                }
                 Section("More") {
-                    ForEach([SidebarSection.guide, .history, .settings]) { row($0) }
+                    ForEach([SidebarSection.history, .settings]) { row($0) }
                 }
             }
             .navigationSplitViewColumnWidth(min: 200, ideal: 220)
@@ -72,16 +69,6 @@ struct RootView: View {
         case .smartScan: SmartScanView()
         case .performance: PerformanceView()
         case .monitor: MonitorView()
-        case .largeFiles: LargeFilesView()
-        case .diskMap: DiskMapView()
-        case .appData: AppDataView()
-        case .downloads: DownloadsView()
-        case .devTools: DevToolsView()
-        case .admin: AdminView()
-        case .storageAudit: StorageAuditView()
-        case .duplicates: DuplicatesView()
-        case .apps: AppsView()
-        case .guide: GuideView()
         case .history: HistoryView()
         case .settings: SettingsView()
         }

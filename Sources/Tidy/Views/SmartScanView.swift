@@ -29,10 +29,7 @@ struct SmartScanView: View {
                 if model.isScanning {
                     Button("Cancel", systemImage: "xmark") { model.cancelScan() }
                 } else {
-                    Menu("Scan Again", systemImage: "arrow.clockwise") {
-                        Button("Quick Scan") { model.startScan(.regular) }
-                        Button("Deep Scan") { model.startScan(.advanced) }
-                    }
+                    Button("Scan Again", systemImage: "arrow.clockwise") { model.startScan() }
                     .disabled(model.phase == .cleaning)
                 }
             }
@@ -58,10 +55,6 @@ struct SmartScanView: View {
         }
     }
 
-    private func plainRuleName(_ title: String) -> String {
-        RuleCatalog.all.first { $0.title == title }.flatMap { PlainLanguage.entry(forRule: $0.id)?.title } ?? PlainLanguage.tidySuffix(title)
-    }
-
     private var quitTitle: String {
         guard let request = model.quitRequest else { return "Quit app?".tr }
         return String(localized: "Quit \(request.names.joined(separator: ", "))?")
@@ -71,51 +64,16 @@ struct SmartScanView: View {
 
     private var idle: some View {
         VStack(spacing: Tokens.Space.m) {
-            IconTile(symbol: "sparkles", color: SidebarSection.smartScan.color, size: 72)
-            Text("Choose how deep to look").font(.system(size: 28, weight: .bold, design: .rounded))
-            Text("Tidy only lists things. Nothing is removed until you choose it and say yes.")
-                .font(.title3).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 480)
-            HStack(alignment: .top, spacing: Tokens.Space.m) {
-                modeCard(.regular, symbol: "bolt.fill", color: .blue,
-                         subtitle: "Quick and safe".tr,
-                         points: ["Temporary files, logs and caches".tr, "Safe items come ticked for you".tr, "Takes under a minute".tr],
-                         button: "Start Quick Scan".tr)
-                modeCard(.advanced, symbol: "sparkle.magnifyingglass", color: .purple,
-                         subtitle: "Deep search".tr,
-                         points: ["Finds every kind of app-made file".tr, "Old build output and app leftovers".tr, "Nothing ticked: you pick one by one".tr],
-                         button: "Start Deep Scan".tr)
-            }
-            .padding(.top, Tokens.Space.xs)
+            IconTile(symbol: "sparkles", color: SidebarSection.smartScan.color, size: 84)
+            Text("Find cache files").font(.system(size: 30, weight: .bold, design: .rounded))
+            Text("Tidy looks only where your installed apps and tools keep caches. Your own files are never touched, and nothing is removed until you say yes.")
+                .font(.title3).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 520)
+            Button { model.startScan() } label: { Label("Scan Caches", systemImage: "sparkle.magnifyingglass") }
+                .buttonStyle(.tidy(large: true))
+                .keyboardShortcut(.defaultAction)
+                .padding(.top, Tokens.Space.s)
         }
         .padding(Tokens.Space.l)
-    }
-
-    private func modeCard(_ mode: ScanMode, symbol: String, color: Color, subtitle: String,
-                          points: [String], button: String) -> some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.s) {
-            HStack(spacing: Tokens.Space.s) {
-                IconTile(symbol: symbol, color: color, size: 40)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(mode.displayName).font(.title3.weight(.semibold))
-                    Text(subtitle.tr).font(.callout).foregroundStyle(.secondary)
-                }
-            }
-            VStack(alignment: .leading, spacing: 6) {
-                ForEach(points, id: \.self) { p in
-                    Label(p.tr, systemImage: "checkmark.circle.fill").font(.callout)
-                        .labelStyle(CheckLabelStyle(color: color))
-                }
-            }
-            Spacer(minLength: 0)
-            Button { model.startScan(mode) } label: {
-                Text(button.tr).font(.headline).frame(maxWidth: .infinity)
-            }
-            .buttonStyle(.borderedProminent).tint(color).controlSize(.large)
-        }
-        .padding(Tokens.Space.m)
-        .frame(width: 300, height: 230, alignment: .topLeading)
-        .background(RoundedRectangle(cornerRadius: 18, style: .continuous).fill(color.opacity(0.07)))
-        .overlay(RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(color.opacity(0.25)))
     }
 
     // MARK: Scanning
@@ -128,7 +86,7 @@ struct SmartScanView: View {
             }
             .frame(width: 160, height: 160)
             .padding(.top, Tokens.Space.l)
-            Text(model.currentRule.isEmpty ? "Getting ready…".tr : "Looking at: ".tr + plainRuleName(model.currentRule)).font(.headline)
+            Text(model.currentRule.isEmpty ? "Getting ready…".tr : "Looking at: ".tr + model.currentRule).font(.headline)
             Text(model.currentPath)
                 .font(.caption2.monospaced()).foregroundStyle(.tertiary)
                 .lineLimit(1).truncationMode(.middle).frame(maxWidth: 520)
@@ -151,9 +109,7 @@ struct SmartScanView: View {
                     VStack(alignment: .leading, spacing: Tokens.Space.m) {
                         summaryHeader
                         blockedApps
-                        folderRequests
                         categoryGrid(interactive: true)
-                        if model.scanMode == .advanced { restOfDisk }
                         unreadable
                     }
                     .padding(Tokens.Space.m)
@@ -164,48 +120,16 @@ struct SmartScanView: View {
         .safeAreaInset(edge: .bottom) {
             SelectionBar(selectedBytes: model.selectedBytes, count: model.selectedItems.count) {
                 Button(model.settings.dryRun ? "Practice Run…" : "Remove…") { confirming = true }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.tidy(large: true))
                     .disabled(model.selectedItems.isEmpty)
                     .keyboardShortcut(.return, modifiers: .command)
             }
         }
     }
 
-    /// Where the remaining space is: shown, explained, never removed here.
-    private var restOfDisk: some View {
-        VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-            HStack {
-                Text("Where the rest of your space is").font(.headline)
-                if model.measuringBigPlaces {
-                    ProgressView().controlSize(.small)
-                    Text("Measuring…").font(.caption).foregroundStyle(.secondary)
-                }
-            }
-            Text("Tidy does not remove these by itself, because they can hold your own work. Each one says how to free it.")
-                .font(.caption).foregroundStyle(.secondary)
-            ForEach(model.bigPlaces) { place in
-                HStack(spacing: Tokens.Space.s) {
-                    IconTile(symbol: "folder.fill", color: .gray, size: 28)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(place.title.tr).font(.callout.weight(.medium))
-                        Text(place.advice.tr).font(.caption).foregroundStyle(.secondary)
-                    }
-                    Spacer()
-                    SizePill(bytes: place.bytes)
-                    Button("Show") { Finder.reveal(place.url) }.controlSize(.small)
-                }
-                Divider().opacity(0.5)
-            }
-        }
-        .tidyCard()
-    }
-
     private var summaryHeader: some View {
         let report = model.report
         return HStack(spacing: Tokens.Space.m) {
-            Text(model.scanMode.displayName).font(.caption.weight(.semibold))
-                .padding(.horizontal, 8).padding(.vertical, 3)
-                .background(Capsule().fill((model.scanMode == .advanced ? Color.purple : Color.blue).opacity(0.15)))
             stat("Safe", report?.total(tier: .safe) ?? 0, .safe)
             stat("Check first", report?.total(tier: .review) ?? 0, .review)
             Spacer()
@@ -236,27 +160,11 @@ struct SmartScanView: View {
                 let owners = report.blockingOwners
                 ForEach(0..<min(5, owners.count), id: \.self) { index in
                     HStack {
-                        Text(owners[index].owner)
+                        Text(owners[index].owner.capitalized)
                         Spacer()
                         Text(ByteFormat.string(owners[index].bytes)).monospacedDigit().foregroundStyle(.secondary)
-                        Button("Quit…") { model.askToQuit(owner: owners[index].owner) }.controlSize(.small)
+                        Button("Quit…") { model.askToQuit(owner: owners[index].owner) }.buttonStyle(.tidySecondary)
                     }
-                }
-            }
-            .tidyCard()
-        }
-    }
-
-    @ViewBuilder private var folderRequests: some View {
-        if let requests = model.report?.folderRequests, !requests.isEmpty {
-            VStack(alignment: .leading, spacing: Tokens.Space.xs) {
-                ForEach(requests) { request in
-                    HStack {
-                        Label("Tidy couldn't find the \(request.appName) cache folder.", systemImage: "folder.badge.questionmark")
-                        Spacer()
-                        Button("Choose Folder…") { model.chooseFolder(for: request) }
-                    }
-                    .help(request.hint)
                 }
             }
             .tidyCard()
@@ -338,13 +246,13 @@ struct SmartScanView: View {
                 }
                 TotalsCard(entries: model.historyEntries)
                 HStack {
-                    Button("View History") { model.selection = .history }
+                    Button("View History") { model.selection = .history }.buttonStyle(.tidySecondary)
                     if !model.undoableItems.isEmpty {
-                        Button("Undo (Put Back \(model.undoableItems.count))", systemImage: "arrow.uturn.backward") { model.undoLastClean() }
+                        Button("Undo (Put Back \(model.undoableItems.count))", systemImage: "arrow.uturn.backward") { model.undoLastClean() }.buttonStyle(.tidySecondary)
                     }
-                    Button("Start Over") { model.resetScan() }
+                    Button("Start Over") { model.resetScan() }.buttonStyle(.tidySecondary)
                     Button("Back to Results", systemImage: "chevron.left") { model.backToResults() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.tidy)
                 }
             }
             .frame(maxWidth: .infinity)
@@ -403,6 +311,7 @@ private struct CategoryDetailView: View {
                 Button {
                     withAnimation(Tokens.Motion.spring(reduceMotion)) { model.openCategory = nil }
                 } label: { Label("Back", systemImage: "chevron.left") }
+                    .buttonStyle(.tidySecondary)
                     .keyboardShortcut(.cancelAction)
                 Spacer()
                 TextField("Search", text: $model.scanSearch)
@@ -550,7 +459,7 @@ private struct CategoryDetailView: View {
                     }
                 }
                 .padding(.leading, 36)
-                .controlSize(.small)
+                .buttonStyle(.tidySecondary)
             }
         }
         .padding(.vertical, 2)
@@ -591,7 +500,7 @@ private struct ConfirmCleanSheet: View {
                     Text("Practice mode is on. Tidy will check every item and record what it would remove, but delete nothing.")
                         .foregroundStyle(.secondary)
                     Button("Turn Off Practice Mode") { model.settings.dryRun = false }
-                        .controlSize(.small)
+                        .buttonStyle(.tidySecondary)
                 }
             }
             if !permanent.isEmpty {
@@ -623,12 +532,12 @@ private struct ConfirmCleanSheet: View {
             }
             HStack {
                 Spacer()
-                Button("Cancel", role: .cancel) { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Cancel", role: .cancel) { dismiss() }.buttonStyle(.tidySecondary).keyboardShortcut(.cancelAction)
                 Button(model.settings.dryRun ? "Run Practice".tr : "Remove Now".tr) {
                     dismiss()
                     model.clean()
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.tidy)
                 .keyboardShortcut(.defaultAction)
             }
         }

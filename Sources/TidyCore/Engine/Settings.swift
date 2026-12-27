@@ -35,22 +35,13 @@ public struct TidySettings: Codable, Sendable, Equatable {
     public var soundEnabled: Bool = true
     public var guideLanguage: GuideLanguage = .english
 
-    /// Cache folders the user picked for apps whose cache path could not be
-    /// found (Premiere, After Effects, DaVinci...). Keyed by rule ID.
-    public var customCacheFolders: [String: String] = [:]
-    /// Extra folders where Tidy looks for idle projects (absolute paths).
-    public var projectFolders: [String] = []
 
-    /// A project counts as idle after this many days. 0 means any project.
-    public var projectIdleDays: Int = 30
-    public var appDataMinimumMB: Int = 100
 
     /// Monitoring. Alerts only post a notification.
     public var menuBarLiveStats: Bool = true
     public var alertsEnabled: Bool = true
 
     public var largeFileMinimumMB: Int = 100
-    public var duplicateMinimumMB: Int = 1
 
     public init() {}
 
@@ -77,14 +68,9 @@ public struct TidySettings: Codable, Sendable, Equatable {
         notificationsEnabled = (try? c.decode(Bool.self, forKey: .notificationsEnabled)) ?? d.notificationsEnabled
         soundEnabled = (try? c.decode(Bool.self, forKey: .soundEnabled)) ?? d.soundEnabled
         guideLanguage = (try? c.decode(GuideLanguage.self, forKey: .guideLanguage)) ?? d.guideLanguage
-        customCacheFolders = (try? c.decode([String: String].self, forKey: .customCacheFolders)) ?? d.customCacheFolders
-        projectFolders = (try? c.decode([String].self, forKey: .projectFolders)) ?? d.projectFolders
-        projectIdleDays = (try? c.decode(Int.self, forKey: .projectIdleDays)) ?? d.projectIdleDays
-        appDataMinimumMB = (try? c.decode(Int.self, forKey: .appDataMinimumMB)) ?? d.appDataMinimumMB
         menuBarLiveStats = (try? c.decode(Bool.self, forKey: .menuBarLiveStats)) ?? d.menuBarLiveStats
         alertsEnabled = (try? c.decode(Bool.self, forKey: .alertsEnabled)) ?? d.alertsEnabled
         largeFileMinimumMB = (try? c.decode(Int.self, forKey: .largeFileMinimumMB)) ?? d.largeFileMinimumMB
-        duplicateMinimumMB = (try? c.decode(Int.self, forKey: .duplicateMinimumMB)) ?? d.duplicateMinimumMB
     }
 
 }

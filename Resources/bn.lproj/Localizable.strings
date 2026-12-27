@@ -934,3 +934,19 @@
 "All time" = "সব মিলিয়ে";
 "View" = "কোন তালিকা";
 "Start %@ at login" = "লগইনে %@ চালু হবে";
+
+/* Caches only */
+"%@ cache" = "%@ ক্যাশ";
+"Scan Caches" = "ক্যাশ স্ক্যান করুন";
+"Find cache files" = "ক্যাশ ফাইল খুঁজুন";
+"Tidy looks only where your installed apps and tools keep caches. Your own files are never touched, and nothing is removed until you say yes." = "আপনার ইনস্টল করা অ্যাপ আর টুল যেখানে ক্যাশ রাখে, Tidy শুধু সেখানেই দেখে। আপনার নিজের ফাইলে কখনো হাত দেয় না, আর আপনি হ্যাঁ না বলা পর্যন্ত কিছুই সরায় না।";
+"Only caches" = "শুধু ক্যাশ";
+"Temporary copies your apps and tools make again by themselves." = "অস্থায়ী কপি, যা অ্যাপ আর টুল নিজেরাই আবার বানিয়ে নেয়।";
+"Your files stay" = "আপনার ফাইল থাকবে";
+"Documents, projects, downloads and app settings are never looked at." = "ডকুমেন্ট, প্রজেক্ট, ডাউনলোড আর অ্যাপের সেটিংসে Tidy তাকায়ও না।";
+"Temporary copies an app or tool keeps to work faster." = "দ্রুত কাজ করার জন্য অ্যাপ বা টুল যে অস্থায়ী কপি রাখে।";
+"It downloads or builds them again when needed. That can take a while." = "দরকার হলে আবার ডাউনলোড বা তৈরি করবে। কিছুটা সময় লাগতে পারে।";
+"The app makes them again. Your files, settings and logins are not touched." = "অ্যাপ আবার বানিয়ে নেবে। আপনার ফাইল, সেটিংস আর লগইনে হাত পড়ে না।";
+"Not a cache folder, so Tidy leaves it" = "এটা ক্যাশ ফোল্ডার নয়, তাই Tidy ছোঁবে না";
+"Put All Back" = "সব ফিরিয়ে আনুন";
+"A scan shows which caches you can safely remove." = "স্ক্যান করলে দেখা যাবে কোন ক্যাশ নিরাপদে সরানো যায়।";

@@ -2,18 +2,16 @@ import Charts
 import SwiftUI
 import TidyCore
 
-/// Tracking: what grew on the disk, free-space trend and live numbers.
+/// Tracking: the free-space trend and alerts.
 /// Everything here only measures; nothing is changed or deleted.
 struct MonitorView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        let monitor = model.monitor
         @Bindable var b = model
         ScrollView {
             VStack(alignment: .leading, spacing: Tokens.Space.m) {
                 trendCard
-                growthCard(monitor)
                 VStack(alignment: .leading, spacing: Tokens.Space.xs) {
                     header("bell.badge", .red, "Alerts".tr, "Gentle notifications, never any action".tr)
                     Toggle("Tell me when something needs attention", isOn: $b.settings.alertsEnabled)
@@ -76,55 +74,4 @@ struct MonitorView: View {
         .tidyCard()
     }
 
-    private func growthCard(_ monitor: MonitorModel) -> some View {
-        @Bindable var monitor = monitor
-        return VStack(alignment: .leading, spacing: Tokens.Space.s) {
-            HStack {
-                header("arrow.up.right.circle", .orange, "What is growing".tr, "Folders that got bigger, found by comparing measurements".tr)
-                Spacer()
-                if monitor.measuring {
-                    ProgressView().controlSize(.small)
-                    Text("Measuring \(monitor.progress.0)/\(monitor.progress.1)").font(.caption).foregroundStyle(.secondary)
-                } else {
-                    Button("Measure Now", systemImage: "scope") { monitor.measure(model: model) }
-                        .buttonStyle(.borderedProminent)
-                }
-            }
-            if monitor.snapshots.count >= 2 {
-                Picker("Compare with", selection: $monitor.compareWithPrevious) {
-                    Text("First measurement").tag(false)
-                    Text("Previous measurement").tag(true)
-                }
-                .pickerStyle(.segmented).frame(maxWidth: 360)
-            }
-            if let c = monitor.change {
-                Text("Compared with \(c.from.formatted(date: .abbreviated, time: .shortened)):").foregroundStyle(.secondary)
-                if c.items.isEmpty {
-                    Label("Nothing changed by more than 50 MB.", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-                }
-                ForEach(c.items.prefix(15)) { item in
-                    HStack(spacing: Tokens.Space.s) {
-                        IconTile(symbol: "folder.fill", color: item.delta >= 0 ? .orange : .green, size: 28)
-                        VStack(alignment: .leading) {
-                            Text(URL(fileURLWithPath: item.path).lastPathComponent).lineLimit(1)
-                            Text(item.path.replacingOccurrences(of: NSHomeDirectory(), with: "~")).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                        }
-                        Spacer()
-                        Text((item.delta >= 0 ? "+" : "−") + ByteFormat.string(abs(item.delta)))
-                            .font(.callout.weight(.semibold)).monospacedDigit()
-                            .foregroundStyle(item.delta >= 0 ? Color.orange : Color.green)
-                        Button("Show") { model.diskMap.go(toFolder: URL(fileURLWithPath: item.path)); model.selection = .diskMap }
-                            .buttonStyle(.bordered).controlSize(.small)
-                    }
-                }
-            } else if !monitor.measuring {
-                Text(monitor.snapshots.isEmpty
-                     ? "No measurement yet. Press Measure Now (it takes a minute or two). Measure again later, even today, to see what grew.".tr
-                     : "One measurement saved. Press Measure Now again later, even today, and Tidy shows what changed. Tidy also measures once a day by itself.".tr)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .tidyCard()
-    }
 }

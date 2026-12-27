@@ -45,6 +45,10 @@ struct HistoryView: View {
                 }
                 Spacer()
                 Text(entry.date.formatted(date: .abbreviated, time: .shortened)).foregroundStyle(.secondary)
+                if !entry.dryRun && entry.items.contains(where: { $0.trashPath != nil && !$0.restored }) {
+                    Button { model.putBack(entry) } label: { Label("Put All Back", systemImage: "arrow.uturn.backward") }
+                        .buttonStyle(.tidy)
+                }
             }
             HStack(spacing: Tokens.Space.m) {
                 metric(entry.dryRun ? "Would free".tr : "Actually freed".tr, entry.freedPermanently)
@@ -79,7 +83,7 @@ struct HistoryView: View {
                 Label("Put back", systemImage: "arrow.uturn.backward").font(.caption).foregroundStyle(.secondary)
             } else if item.mode == .trash && !entry.dryRun && item.trashPath != nil {
                 Button("Put Back") { Task { await model.restore(entry: entry, item: item) } }
-                    .controlSize(.small)
+                    .buttonStyle(.tidySecondary)
             }
         }
     }

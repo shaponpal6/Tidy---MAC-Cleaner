@@ -107,16 +107,6 @@ extension SidebarSection {
         case .smartScan: Color(red: 0.38, green: 0.36, blue: 0.90)
         case .performance: Color(red: 0.96, green: 0.55, blue: 0.12)
         case .monitor: Color(red: 0.12, green: 0.72, blue: 0.62)
-        case .largeFiles: Color(red: 0.88, green: 0.24, blue: 0.22)
-        case .diskMap: Color(red: 0.10, green: 0.62, blue: 0.78)
-        case .appData: Color(red: 0.60, green: 0.38, blue: 0.84)
-        case .downloads: Color(red: 0.26, green: 0.60, blue: 0.95)
-        case .devTools: Color(red: 0.55, green: 0.52, blue: 0.50)
-        case .admin: Color(red: 0.40, green: 0.47, blue: 0.60)
-        case .storageAudit: Color(red: 0.20, green: 0.68, blue: 0.36)
-        case .duplicates: Color(red: 0.92, green: 0.30, blue: 0.52)
-        case .apps: Color(red: 0.96, green: 0.45, blue: 0.20)
-        case .guide: Color(red: 0.10, green: 0.62, blue: 0.78)
         case .history: Color(red: 0.55, green: 0.52, blue: 0.50)
         case .settings: Color(red: 0.40, green: 0.47, blue: 0.60)
         }
@@ -309,9 +299,9 @@ struct EmptyStateView: View {
             }
             if let actionTitle, let action {
                 Button(action: action) {
-                    Label(actionTitle.tr, systemImage: actionSymbol).font(.headline).padding(.horizontal, Tokens.Space.xs)
+                    Label(actionTitle.tr, systemImage: actionSymbol)
                 }
-                .buttonStyle(.borderedProminent).tint(color).controlSize(.extraLarge)
+                .buttonStyle(.tidy(tint: color, large: true))
                 .padding(.top, Tokens.Space.xs)
             }
         }
@@ -354,7 +344,7 @@ struct DryRunBanner: View {
                     .font(.callout)
                 Spacer()
                 Button("Turn Off…") { confirmingOff = true }
-                    .controlSize(.small)
+                    .buttonStyle(.tidy(tint: Tokens.Palette.review))
             }
             .padding(.horizontal, Tokens.Space.s)
             .padding(.vertical, Tokens.Space.xs)
@@ -438,7 +428,7 @@ struct SelectAllBar<ID: Hashable>: View {
                 .font(.callout).foregroundStyle(.secondary).monospacedDigit()
             Spacer()
         }
-        .controlSize(.small)
+        .buttonStyle(.tidySecondary)
         .padding(.horizontal, Tokens.Space.s).padding(.bottom, Tokens.Space.xs)
     }
 }

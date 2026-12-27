@@ -38,7 +38,7 @@ struct SettingsView: View {
             }
 
             Section("Categories to scan") {
-                ForEach(CategoryID.allCases, id: \.self) { category in
+                ForEach([CategoryID.appCaches, .browsersChat, .devTools, .androidJS, .xcodeIOS], id: \.self) { category in
                     Toggle(isOn: Binding(get: { model.settings.enabledCategories.contains(category) },
                                          set: { on in
                                              if on { model.settings.enabledCategories.insert(category) }
@@ -52,53 +52,6 @@ struct SettingsView: View {
                 }
             }
 
-            Section("Cleanup depth") {
-                Picker("A project counts as idle after", selection: Binding(get: { model.settings.projectIdleDays },
-                                                                           set: { model.settings.projectIdleDays = $0 })) {
-                    Text("Any time (list every project)").tag(0)
-                    Text("7 days").tag(7)
-                    Text("30 days").tag(30)
-                    Text("90 days").tag(90)
-                }
-                Picker("App Data lists folders over", selection: Binding(get: { model.settings.appDataMinimumMB },
-                                                                         set: { model.settings.appDataMinimumMB = $0 })) {
-                    Text("50 MB").tag(50)
-                    Text("100 MB").tag(100)
-                    Text("500 MB").tag(500)
-                    Text("1 GB").tag(1000)
-                }
-            }
-
-            Section {
-                ForEach(model.settings.projectFolders, id: \.self) { path in
-                    HStack {
-                        Text(path).lineLimit(1).truncationMode(.middle)
-                        Spacer()
-                        Button(role: .destructive) {
-                            model.settings.projectFolders.removeAll { $0 == path }
-                        } label: { Image(systemName: "minus.circle") }
-                            .buttonStyle(.borderless)
-                            .accessibilityLabel("Remove \(path)")
-                    }
-                }
-                Button("Add Project Folder…") {
-                    let panel = NSOpenPanel()
-                    panel.canChooseDirectories = true
-                    panel.canChooseFiles = false
-                    panel.allowsMultipleSelection = true
-                    if panel.runModal() == .OK {
-                        for url in panel.urls where !model.settings.projectFolders.contains(url.path) {
-                            model.settings.projectFolders.append(url.path)
-                        }
-                    }
-                }
-            } header: {
-                Text("Where your code projects are")
-            } footer: {
-                Text("Tidy already looks in common places like Developer, Projects, Sites and Documents. Add a folder here if your projects live somewhere else. Tidy only lists build folders (like node_modules or vendor) of projects you have not touched for 30 days.")
-                    .font(.caption)
-            }
-
             Section {
                 Toggle("Remind me to clean", isOn: $model.settings.remindersEnabled)
                 Stepper("Every \(model.settings.reminderIntervalDays) days",
@@ -110,8 +63,8 @@ struct SettingsView: View {
                 if let last = model.settings.lastReminder {
                     LabeledContent("Last reminder", value: last.formatted(date: .abbreviated, time: .shortened))
                 }
-                Toggle("Open Tidy at login", isOn: Binding(get: { model.apps.launchAtLogin },
-                                                          set: { model.apps.setLaunchAtLogin($0) }))
+                Toggle("Open Tidy at login", isOn: Binding(get: { model.launchAtLogin },
+                                                          set: { model.setLaunchAtLogin($0) }))
             } header: {
                 Text("Reminders")
             } footer: {
@@ -132,11 +85,6 @@ struct SettingsView: View {
                 if model.settings.guideLanguage.rawValue != AppLanguage.current {
                     Button("Restart Tidy to change the language") { AppLanguage.restart() }
                 }
-            }
-
-            Section("Large Files and Duplicates") {
-                Stepper("Smallest duplicate: \(model.settings.duplicateMinimumMB) MB",
-                        value: $model.settings.duplicateMinimumMB, in: 1...1000)
             }
 
             Section {
@@ -166,21 +114,6 @@ struct SettingsView: View {
                 Text("Never touch")
             } footer: {
                 Text("Tidy skips these in every scan and every clean.").font(.caption)
-            }
-
-            if !model.settings.customCacheFolders.isEmpty {
-                Section("Cache folders you chose") {
-                    ForEach(model.settings.customCacheFolders.sorted(by: { $0.key < $1.key }), id: \.key) { ruleID, path in
-                        HStack {
-                            VStack(alignment: .leading) {
-                                Text(RuleCatalog.rule(id: ruleID)?.title ?? ruleID)
-                                Text(path).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
-                            }
-                            Spacer()
-                            Button("Forget") { model.settings.customCacheFolders[ruleID] = nil }
-                        }
-                    }
-                }
             }
 
             Section {

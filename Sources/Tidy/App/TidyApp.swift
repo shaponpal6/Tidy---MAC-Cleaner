@@ -31,7 +31,7 @@ struct TidyApp: App {
             CommandMenu("Scan") {
                 Button("Start Quick Scan") {
                     model.selection = .smartScan
-                    if !model.isScanning { model.startScan(.regular) }
+                    if !model.isScanning { model.startScan() }
                 }
                 .keyboardShortcut("r", modifiers: .command)
                 Button("Cancel Scan") { model.cancelScan() }

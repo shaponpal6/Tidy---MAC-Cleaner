@@ -5,7 +5,6 @@ public enum ScanEvent: Sendable {
     case ruleStarted(title: String, category: CategoryID)
     case currentPath(String)
     case found(JunkItem)
-    case folderRequest(FolderRequest)
 }
 
 /// Regular Scan lists only things apps rebuild by themselves (caches, logs,
@@ -33,9 +32,9 @@ public struct ScanEngine: Sendable {
     public let env: TidyEnvironment
     public let rules: [any JunkRule]
 
-    public init(env: TidyEnvironment, rules: [any JunkRule] = RuleCatalog.all) {
+    public init(env: TidyEnvironment, rules: [any JunkRule]? = nil) {
         self.env = env
-        self.rules = rules
+        self.rules = rules ?? RuleCatalog.rules(env: env)
     }
 
     /// Process and open-file snapshots of the real Mac, or empty in tests.
@@ -61,7 +60,6 @@ public struct ScanEngine: Sendable {
         let exclusions = settings.exclusionURLs
         let ledger = FileSizer.Ledger()
         var items: [JunkItem] = []
-        var requests: [FolderRequest] = []
         var unreadable: [String] = []
 
         for rule in rules where wanted.contains(rule.category) && mode.includes(rule) {
@@ -76,15 +74,13 @@ public struct ScanEngine: Sendable {
                 unreadable.append(rule.title)
                 continue
             }
-            if let request = output.folderRequest {
-                requests.append(request)
-                onEvent(.folderRequest(request))
-            }
             for candidate in output.candidates {
                 try Task.checkCancellation()
                 if exclusions.contains(where: { candidate.url.isSameOrDescendant(of: $0) || $0.isStrictDescendant(of: candidate.url) }) {
                     continue
                 }
+                // Never even list something outside the cache places.
+                guard CacheGuard.permits(candidate.url, env: env) else { continue }
                 ctx.claimed.add(candidate.url)
                 onEvent(.currentPath(prettyParent(candidate.url, env) + "/" + candidate.url.lastPathComponent))
                 let measurement = FileSizer.measure(candidate.url, ledger: ledger)
@@ -113,7 +109,7 @@ public struct ScanEngine: Sendable {
             unreadable.append(contentsOf: FullDiskAccess.missingAreas)
         }
         return ScanReport(items: items.sorted { $0.allocatedSize > $1.allocatedSize },
-                          folderRequests: requests, unreadableLocations: unreadable,
+                          unreadableLocations: unreadable,
                           startedAt: started, finishedAt: Date())
     }
 

@@ -28,6 +28,7 @@ lipo -create "${BINS[@]}" -output "$APP/Contents/MacOS/Tidy"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
 cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
 cp -R Resources/en.lproj Resources/bn.lproj "$APP/Contents/Resources/"
+cp Resources/cache-blueprint.json "$APP/Contents/Resources/"
 printf 'APPL????' > "$APP/Contents/PkgInfo"
 
 echo "==> Signing"

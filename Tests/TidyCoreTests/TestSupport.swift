@@ -56,6 +56,14 @@ final class Sandbox {
         FileManager.default.fileExists(atPath: home.appendingPathComponent(relative).path)
     }
 
+    /// A fake app in the Applications folder, so its blueprint entry applies.
+    func install(_ name: String, _ bundleID: String) throws {
+        let contents = env.applicationFolders[0].appendingPathComponent("\(name).app/Contents")
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        let plist: NSDictionary = ["CFBundleIdentifier": bundleID]
+        try plist.write(to: contents.appendingPathComponent("Info.plist"))
+    }
+
     func cleanup() {
         try? FileManager.default.removeItem(at: root)
     }
