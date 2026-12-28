@@ -8,7 +8,8 @@ public enum CacheGuard {
     /// Folder names apps built on Chromium use for throwaway copies.
     public static let appCacheNames = ["Cache", "Code Cache", "GPUCache", "DawnCache", "DawnGraphiteCache",
                                        "DawnWebGPUCache", "CachedData", "ShaderCache", "GrShaderCache",
-                                       "GraphiteDawnCache", "component_crx_cache"]
+                                       "GraphiteDawnCache", "component_crx_cache",
+                                       "Cache.noindex", "CachedExtensionVSIXs"]
 
     /// Each item at or inside one of these, relative to home, may be removed.
     static let places = [
@@ -16,8 +17,9 @@ public enum CacheGuard {
         "Library/Containers/*/Data/Library/Caches/*", "Library/Group Containers/*/Library/Caches/*",
         "Library/Developer/Xcode/DerivedData/*", "Library/Developer/CoreSimulator/Caches/*",
         ".npm/_cacache", ".npm/_npx", ".npm/_logs",
-        ".gradle/caches/*", ".gradle/daemon/*/*.log",
-        ".cache/prisma", ".cache/firebase", ".composer/cache", ".yarn/berry/cache",
+        ".gradle/caches/*", ".gradle/daemon/*/*.log", ".gradle/wrapper/dists/*",
+        ".cache/prisma", ".cache/firebase", ".composer/cache", ".bun/install/cache", ".cargo/registry/cache",
+        ".cache/uv", ".cache/huggingface/hub", ".android/cache", ".yarn/berry/cache",
         ".expo/schema-cache", ".expo/native-modules-cache", ".wp-cli/cache/*"
     ]
 

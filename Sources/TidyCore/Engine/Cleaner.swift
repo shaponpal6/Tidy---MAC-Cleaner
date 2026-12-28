@@ -34,6 +34,7 @@ public struct Cleaner: Sendable {
 
     public func clean(_ items: [JunkItem], origin: CleanOrigin, settings: TidySettings,
                       processes: ProcessSnapshot? = nil, openFiles: OpenFilesSnapshot? = nil,
+                      toTrash: Bool = false,
                       progress: @escaping @Sendable (Int, Int, String) -> Void = { _, _, _ in }) async -> CleanResult {
         let freshProcesses = processes ?? (env.isLive ? ProcessSnapshot.capture() : .empty)
         let freshOpen = openFiles ?? (env.isLive ? OpenFilesSnapshot.capture() : .empty)
@@ -80,6 +81,8 @@ public struct Cleaner: Sendable {
             // "Always move to the Trash" keeps even Safe items recoverable.
             // Emptying the Trash itself stays a permanent delete.
             if settings.alwaysUseTrash && mode == .permanent && rule.deletionOverride == nil { mode = .trash }
+            // The trash button on a single item: always recoverable.
+            if toTrash && mode == .permanent { mode = .trash }
             var record = HistoryItem(title: item.title, originalPath: target.path, trashPath: nil,
                                      mode: mode, bytes: item.allocatedSize, category: item.category)
             if settings.dryRun {

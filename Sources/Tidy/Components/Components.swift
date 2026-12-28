@@ -105,6 +105,8 @@ extension SidebarSection {
         switch self {
         case .dashboard: Color(red: 0.16, green: 0.50, blue: 0.96)
         case .smartScan: Color(red: 0.38, green: 0.36, blue: 0.90)
+        case .space: Color(red: 0.20, green: 0.66, blue: 0.34)
+        case .apps: Color(red: 0.90, green: 0.30, blue: 0.34)
         case .performance: Color(red: 0.96, green: 0.55, blue: 0.12)
         case .monitor: Color(red: 0.12, green: 0.72, blue: 0.62)
         case .history: Color(red: 0.55, green: 0.52, blue: 0.50)

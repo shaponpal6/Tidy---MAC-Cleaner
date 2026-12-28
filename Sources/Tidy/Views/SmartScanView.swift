@@ -158,7 +158,7 @@ struct SmartScanView: View {
                 Text("These apps are running right now, so their files cannot be picked yet. Close the app (or press Quit), and Tidy scans again so you can select them.")
                     .font(.caption).foregroundStyle(.secondary)
                 let owners = report.blockingOwners
-                ForEach(0..<min(5, owners.count), id: \.self) { index in
+                ForEach(0..<owners.count, id: \.self) { index in
                     HStack {
                         Text(owners[index].owner.capitalized)
                         Spacer()
@@ -364,6 +364,7 @@ private struct CategoryDetailView: View {
                 }
             }
             .listStyle(.inset)
+            .animation(Tokens.Motion.spring(reduceMotion), value: items)
         }
     }
 
@@ -398,6 +399,7 @@ private struct CategoryDetailView: View {
                 }
                 Spacer()
                 SizePill(bytes: group.items.reduce(0) { $0 + $1.allocatedSize })
+                TrashButton(items: group.items)
             }
         }
     }
@@ -439,10 +441,11 @@ private struct CategoryDetailView: View {
                 }
                 Spacer()
                 SizePill(bytes: item.allocatedSize)
+                TrashButton(items: [item])
                 Button {
                     withAnimation(Tokens.Motion.ease(reduceMotion)) { expanded = expanded == item.id ? nil : item.id }
                 } label: { Image(systemName: "info.circle") }
-                    .buttonStyle(.borderless)
+                    .buttonStyle(.tidyIcon)
                     .accessibilityLabel("About \(item.plainTitle)")
                     .help("About \(item.plainTitle)")
             }

@@ -593,6 +593,19 @@
    "large": true
   },
   {
+   "id": "gradle-wrapper",
+   "name": "Gradle downloads",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "java"
+   ],
+   "paths": [
+    "~/.gradle/wrapper/dists/*"
+   ],
+   "large": true
+  },
+  {
    "id": "gradle",
    "name": "Gradle",
    "apps": [],
@@ -751,6 +764,238 @@
     "~/.wp-cli/cache/*"
    ],
    "large": false
+  },
+  {
+   "id": "obsidian",
+   "name": "Obsidian",
+   "apps": [
+    "md.obsidian"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "obsidian"
+   ],
+   "electron": [
+    "obsidian"
+   ],
+   "paths": [
+    "~/Library/Caches/md.obsidian"
+   ]
+  },
+  {
+   "id": "signal",
+   "name": "Signal",
+   "apps": [
+    "org.whispersystems.signal-desktop"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "signal"
+   ],
+   "electron": [
+    "Signal"
+   ],
+   "paths": [
+    "~/Library/Caches/org.whispersystems.signal-desktop"
+   ]
+  },
+  {
+   "id": "github-desktop",
+   "name": "GitHub Desktop",
+   "apps": [
+    "com.github.GitHubClient"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "github desktop"
+   ],
+   "electron": [
+    "GitHub Desktop"
+   ],
+   "paths": [
+    "~/Library/Caches/com.github.GitHubClient"
+   ]
+  },
+  {
+   "id": "insomnia",
+   "name": "Insomnia",
+   "apps": [
+    "com.insomnia.app"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "insomnia"
+   ],
+   "electron": [
+    "Insomnia"
+   ],
+   "paths": [
+    "~/Library/Caches/com.insomnia.app"
+   ]
+  },
+  {
+   "id": "compass",
+   "name": "MongoDB Compass",
+   "apps": [
+    "com.mongodb.compass"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "mongodb compass"
+   ],
+   "electron": [
+    "MongoDB Compass"
+   ],
+   "paths": [
+    "~/Library/Caches/com.mongodb.compass"
+   ]
+  },
+  {
+   "id": "sublime",
+   "name": "Sublime Text",
+   "apps": [
+    "com.sublimetext.4"
+   ],
+   "category": "devTools",
+   "processes": [
+    "sublime text"
+   ],
+   "paths": [
+    "~/Library/Caches/Sublime Text/*"
+   ]
+  },
+  {
+   "id": "zed",
+   "name": "Zed",
+   "apps": [
+    "dev.zed.Zed"
+   ],
+   "category": "devTools",
+   "processes": [
+    "zed"
+   ],
+   "paths": [
+    "~/Library/Caches/Zed/*"
+   ]
+  },
+  {
+   "id": "warp",
+   "name": "Warp",
+   "apps": [
+    "dev.warp.Warp-Stable"
+   ],
+   "category": "devTools",
+   "processes": [
+    "warp"
+   ],
+   "paths": [
+    "~/Library/Caches/dev.warp.Warp-Stable"
+   ]
+  },
+  {
+   "id": "dbeaver",
+   "name": "DBeaver",
+   "apps": [
+    "org.jkiss.dbeaver.core.product"
+   ],
+   "category": "devTools",
+   "processes": [
+    "dbeaver"
+   ],
+   "paths": [
+    "~/Library/Caches/org.jkiss.dbeaver.core.product"
+   ]
+  },
+  {
+   "id": "iterm",
+   "name": "iTerm",
+   "apps": [
+    "com.googlecode.iterm2"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "iterm2"
+   ],
+   "paths": [
+    "~/Library/Caches/com.googlecode.iterm2"
+   ]
+  },
+  {
+   "id": "vlc",
+   "name": "VLC",
+   "apps": [
+    "org.videolan.vlc"
+   ],
+   "category": "appCaches",
+   "processes": [
+    "vlc"
+   ],
+   "paths": [
+    "~/Library/Caches/org.videolan.vlc"
+   ]
+  },
+  {
+   "id": "bun",
+   "name": "Bun",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "bun"
+   ],
+   "paths": [
+    "~/.bun/install/cache"
+   ]
+  },
+  {
+   "id": "cargo",
+   "name": "Rust (Cargo)",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "cargo"
+   ],
+   "paths": [
+    "~/.cargo/registry/cache"
+   ],
+   "large": true
+  },
+  {
+   "id": "uv",
+   "name": "uv",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "uv"
+   ],
+   "paths": [
+    "~/.cache/uv"
+   ]
+  },
+  {
+   "id": "huggingface",
+   "name": "Hugging Face models",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "python",
+    "python3"
+   ],
+   "paths": [
+    "~/.cache/huggingface/hub"
+   ],
+   "large": true
+  },
+  {
+   "id": "android-tools",
+   "name": "Android tools",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "java"
+   ],
+   "paths": [
+    "~/.android/cache"
+   ]
   }
  ]
 }

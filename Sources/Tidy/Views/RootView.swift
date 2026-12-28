@@ -11,7 +11,7 @@ struct RootView: View {
         NavigationSplitView {
             List(selection: $model.selection) {
                 Section {
-                    ForEach([SidebarSection.dashboard, .smartScan, .performance, .monitor]) { row($0) }
+                    ForEach([SidebarSection.dashboard, .smartScan, .space, .apps, .performance, .monitor]) { row($0) }
                 }
                 Section("More") {
                     ForEach([SidebarSection.history, .settings]) { row($0) }
@@ -38,6 +38,15 @@ struct RootView: View {
             .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in model.license.refresh() }
         }
         .sheet(isPresented: $model.showOnboarding) { OnboardingView() }
+        .confirmationDialog("Move this cache to the Trash?",
+                            isPresented: Binding(get: { model.trashRequest != nil },
+                                                 set: { if !$0 { model.trashRequest = nil } }),
+                            presenting: model.trashRequest) { request in
+            Button("Move to Trash", role: .destructive) { model.moveToTrash(request.items) }
+            Button("Cancel", role: .cancel) { model.trashRequest = nil }
+        } message: { request in
+            Text("\(request.items.first?.plainTitle ?? "") · \(ByteFormat.string(request.bytes))\n\(request.paths)\n\nWarning: the app may start slower or download things again. The space comes back when you empty the Trash.")
+        }
         .alert("Tidy", isPresented: Binding(get: { model.errorMessage != nil },
                                             set: { if !$0 { model.errorMessage = nil } })) {
             Button("OK", role: .cancel) { model.errorMessage = nil }
@@ -67,6 +76,8 @@ struct RootView: View {
         switch model.selection {
         case .dashboard: DashboardView()
         case .smartScan: SmartScanView()
+        case .space: SpaceView()
+        case .apps: AppsView()
         case .performance: PerformanceView()
         case .monitor: MonitorView()
         case .history: HistoryView()

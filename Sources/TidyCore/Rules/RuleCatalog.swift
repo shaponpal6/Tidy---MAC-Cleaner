@@ -5,7 +5,8 @@ public enum RuleCatalog {
     public static let all: [any JunkRule] = rules(env: .live)
 
     public static func rules(env: TidyEnvironment, blueprint: Blueprint = .bundled) -> [any JunkRule] {
-        blueprint.entries(installed: Blueprint.installedApps(env: env)).map(rule)
+        (blueprint.entries(installed: Blueprint.installedApps(env: env))
+            + blueprint.discovered(env: env)).map(rule)
     }
 
     static func rule(_ entry: Blueprint.Entry) -> any JunkRule {

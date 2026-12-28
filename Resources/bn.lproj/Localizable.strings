@@ -950,3 +950,20 @@
 "Not a cache folder, so Tidy leaves it" = "এটা ক্যাশ ফোল্ডার নয়, তাই Tidy ছোঁবে না";
 "Put All Back" = "সব ফিরিয়ে আনুন";
 "A scan shows which caches you can safely remove." = "স্ক্যান করলে দেখা যাবে কোন ক্যাশ নিরাপদে সরানো যায়।";
+
+/* Space, uninstall, trash button */
+"Where Space Went" = "জায়গা কোথায় গেল";
+"Where the space went" = "জায়গা কোথায় গেল";
+"Only the places apps and tools fill are measured. Your documents, downloads and project folders are not here. The trash button appears only on caches." = "শুধু অ্যাপ ও টুল যেখানে জায়গা ভরে সেগুলো মাপা হয়। আপনার ডকুমেন্ট, ডাউনলোড আর প্রজেক্ট ফোল্ডার এখানে নেই। ট্র্যাশ বাটন শুধু ক্যাশে দেখা যায়।";
+"Cache" = "ক্যাশ";
+"Quit the app first" = "আগে অ্যাপটি বন্ধ করুন";
+"Removing an app moves it and its caches to the Trash. Your documents and the app's settings and data stay. Apple's own apps are not listed." = "অ্যাপ সরালে সেটি ও তার ক্যাশ ট্র্যাশে যায়। আপনার ডকুমেন্ট এবং অ্যাপের সেটিংস ও ডাটা থেকে যায়। Apple-এর নিজের অ্যাপ এখানে নেই।";
+"Caches: %@" = "ক্যাশ: %@";
+"Uninstall" = "সরান";
+"Move %@ to the Trash?" = "%@ ট্র্যাশে পাঠাবেন?";
+"The app (%@) and its caches (%@) go to the Trash. You can put them back from History." = "অ্যাপ (%@) আর তার ক্যাশ (%@) ট্র্যাশে যাবে। ইতিহাস থেকে ফিরিয়ে আনতে পারবেন।";
+"Move this cache to the Trash?" = "এই ক্যাশ ট্র্যাশে পাঠাবেন?";
+"%@ · %@\n%@\n\nWarning: the app may start slower or download things again. The space comes back when you empty the Trash." = "%@ · %@\n%@\n\nসতর্কতা: অ্যাপটি প্রথমবার ধীরে চালু হতে পারে বা কিছু আবার ডাউনলোড করতে পারে। ট্র্যাশ খালি করলে জায়গা ফিরে পাবেন।";
+"Practice mode is on, so nothing was moved." = "অনুশীলন মোড চালু, তাই কিছু সরানো হয়নি।";
+"Tidy does not remove this app." = "Tidy এই অ্যাপ সরায় না।";
+"This app is running. Quit it first." = "অ্যাপটি চলছে। আগে বন্ধ করুন।";

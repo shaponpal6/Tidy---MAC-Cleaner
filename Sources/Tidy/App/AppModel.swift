@@ -4,13 +4,15 @@ import SwiftUI
 import TidyCore
 
 enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
-    case dashboard, smartScan, performance, monitor, history, settings
+    case dashboard, smartScan, space, apps, performance, monitor, history, settings
     var id: String { rawValue }
 
     var title: String {
         switch self {
         case .dashboard: "Overview"
         case .smartScan: "Scan & Clean".tr
+        case .space: "Where Space Went".tr
+        case .apps: "Uninstall Apps".tr
         case .performance: "Speed".tr
         case .monitor: "Trends".tr
         case .history: "History".tr
@@ -22,6 +24,8 @@ enum SidebarSection: String, CaseIterable, Identifiable, Hashable {
         switch self {
         case .dashboard: "gauge.with.dots.needle.67percent"
         case .smartScan: "sparkles"
+        case .space: "chart.pie"
+        case .apps: "shippingbox"
         case .performance: "speedometer"
         case .monitor: "chart.line.uptrend.xyaxis"
         case .history: "clock.arrow.circlepath"
@@ -167,6 +171,58 @@ final class AppModel {
             self.errorMessage = failed == 0
                 ? String(localized: "Put back \(items.count) item\(plural(items.count)) from the Trash.")
                 : String(localized: "Put back \(items.count - failed). \(failed) could not be restored; look in the Trash.")
+        }
+    }
+
+    // MARK: Single items
+
+    /// Caches the user pressed the trash button on, waiting for a yes.
+    var trashRequest: TrashRequest?
+    /// Goes up after every removal, so open lists measure again.
+    var removalCount = 0
+
+    func moveToTrash(_ items: [JunkItem]) {
+        trashRequest = nil
+        let cleaner = Cleaner(env: env, history: history)
+        let settings = self.settings
+        Task { [weak self] in
+            let result = await Task.detached(priority: .userInitiated) {
+                await cleaner.clean(items, origin: .smartScan, settings: settings, toTrash: true)
+            }.value
+            guard let self else { return }
+            if result.dryRun {
+                self.errorMessage = "Practice mode is on, so nothing was moved.".tr
+            } else {
+                let gone = Set(result.entry.items.map { $0.originalPath.lowercased() })
+                let isGone = { (item: JunkItem) in
+                    gone.contains(item.url.path.lowercased()) || !FileManager.default.fileExists(atPath: item.url.path)
+                }
+                self.selectedIDs.subtract(items.filter(isGone).map(\.id))
+                self.report?.items.removeAll(where: isGone)
+                self.liveItems.removeAll(where: isGone)
+                if let first = result.skipped.first { self.errorMessage = first.reason }
+            }
+            self.removalCount += 1
+            await self.loadHistory()
+            await self.refreshDisk()
+        }
+    }
+
+    func uninstall(_ app: RemovableApp) {
+        let tool = Uninstaller(env: env, history: history)
+        let settings = self.settings
+        Task { [weak self] in
+            do {
+                _ = try await Task.detached(priority: .userInitiated) {
+                    try await tool.uninstall(app, settings: settings)
+                }.value
+                if settings.dryRun { self?.errorMessage = "Practice mode is on, so nothing was moved.".tr }
+            } catch {
+                self?.errorMessage = (error as? UninstallError)?.message ?? error.localizedDescription
+            }
+            self?.removalCount += 1
+            await self?.loadHistory()
+            await self?.refreshDisk()
         }
     }
 
@@ -464,6 +520,16 @@ struct QuitRequest: Identifiable, Equatable {
     let owner: String
     let names: [String]
     let bytes: Int64
+}
+
+struct TrashRequest: Identifiable {
+    let id = UUID()
+    let items: [JunkItem]
+    var bytes: Int64 { items.reduce(0) { $0 + $1.allocatedSize } }
+    /// Every folder that will move, so the warning hides nothing.
+    var paths: String {
+        items.prefix(10).map(\.url.path).joined(separator: "\n") + (items.count > 10 ? "\n… +\(items.count - 10)" : "")
+    }
 }
 
 /// "Stop these helpers?" — confirmed by the user before anything stops.

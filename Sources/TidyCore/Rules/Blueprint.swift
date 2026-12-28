@@ -70,6 +70,25 @@ public struct Blueprint: Codable, Sendable {
         return found
     }
 
+    /// Apps the list does not name: every Application Support folder gets the
+    /// cache folders browser-like apps make, so nothing on this Mac is missed.
+    /// Only names that are never used for real data.
+    public func discovered(env: TidyEnvironment) -> [Entry] {
+        let known = Set(entries.flatMap { ($0.electron ?? []) + ($0.chromium ?? []) }
+            .compactMap { $0.split(separator: "/").first.map { $0.lowercased() } })
+        let support = env.homePath("Library/Application Support")
+        let names = (try? FileManager.default.contentsOfDirectory(atPath: support.path)) ?? []
+        let caches = CacheGuard.appCacheNames.filter { $0 != "Cache" } + ["Cache/Cache_Data"]
+        return names.sorted().filter { name in
+            !name.hasPrefix(".") && !name.hasPrefix("com.apple.") && name != "Tidy"
+                && !known.contains(name.lowercased()) && !PathPattern.hasWildcard(name)
+                && PathPattern.isRealDirectory(support.appendingPathComponent(name))
+        }.map { name in
+            Entry(id: "found." + name, name: name, apps: [], category: .appCaches, processes: [name.lowercased()],
+                  paths: caches.map { "~/Library/Application Support/\(name)/\($0)" })
+        }
+    }
+
     /// Entries that apply to this Mac: tools, installed apps, and for every
     /// other installed app the two places macOS gives each app for its cache.
     public func entries(installed: [String: String]) -> [Entry] {
