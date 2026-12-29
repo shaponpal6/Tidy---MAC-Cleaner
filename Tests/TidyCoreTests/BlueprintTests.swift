@@ -24,11 +24,15 @@ final class BlueprintTests: XCTestCase {
         defer { box.cleanup() }
         for (n, id) in Blueprint.bundled.entries.flatMap(\.apps).enumerated() { try box.install("App\(n)", id) }
         for pattern in Blueprint.bundled.entries.flatMap(\.patterns) {
-            XCTAssertTrue(pattern.hasPrefix("~/"), file: #filePath, line: #line)
-            let path = String(pattern.dropFirst(2)).replacingOccurrences(of: "*", with: "x")
-            let url = box.home.appendingPathComponent(path)
+            // Home, or macOS's per-user cache and temp folders. Nothing else.
+            let bases = ["~/": box.home, "$CACHEDIR/": box.env.userCacheDirectory, "$TMPDIR/": box.env.userTempDirectory]
+            let base = try XCTUnwrap(bases.first { pattern.hasPrefix($0.key) })
+            let path = String(pattern.dropFirst(base.key.count)).replacingOccurrences(of: "*", with: "x")
+            let url = base.value.appendingPathComponent(path)
             XCTAssertTrue(CacheGuard.permits(url, env: box.env), file: #filePath, line: #line)
-            if !path.hasSuffix(".log") { try box.file(path + "/f") } else { try box.file(path) }
+            let file = path.hasSuffix(".log") ? url : url.appendingPathComponent("f")
+            try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data([1]).write(to: file)
         }
         var s = TidySettings()
         s.dryRun = true

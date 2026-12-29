@@ -59,3 +59,23 @@ final class SpaceAndUninstallTests: XCTestCase {
         }
     }
 }
+
+final class ToolCacheTests: XCTestCase {
+    func testTempAndCacheFolderCachesAreFoundAndNothingElseThere() async throws {
+        let box = try Sandbox()
+        defer { box.cleanup() }
+        let cache = box.env.userCacheDirectory, temp = box.env.userTempDirectory
+        for url in [cache.appendingPathComponent("clang/ModuleCache/a"),
+                    cache.appendingPathComponent("com.google.Chrome.helper/com.apple.metal/a"),
+                    temp.appendingPathComponent("node-compile-cache/a")] {
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            try Data([1]).write(to: url)
+        }
+        let report = try await ScanEngine(env: box.env).scan(settings: TidySettings(), processes: .empty, openFiles: .empty)
+        XCTAssertEqual(Set(report.items.map(\.url.lastPathComponent)), ["ModuleCache", "com.apple.metal", "node-compile-cache"])
+        XCTAssertFalse(CacheGuard.permits(cache.appendingPathComponent("com.other.app/data"), env: box.env))
+        XCTAssertFalse(CacheGuard.permits(temp.appendingPathComponent("someones-file"), env: box.env))
+        XCTAssertFalse(CacheGuard.permits(box.home.appendingPathComponent(
+            "Library/Application Support/Google/Chrome-headless/Default"), env: box.env))
+    }
+}

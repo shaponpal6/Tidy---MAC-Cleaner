@@ -996,6 +996,87 @@
    "paths": [
     "~/.android/cache"
    ]
+  },
+  {
+   "id": "clang",
+   "name": "Compiler module cache",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "clang",
+    "swift-frontend",
+    "swiftc",
+    "Xcode"
+   ],
+   "paths": [
+    "$CACHEDIR/clang/ModuleCache"
+   ],
+   "large": false
+  },
+  {
+   "id": "node-compile-cache",
+   "name": "Node compile cache",
+   "apps": [],
+   "category": "devTools",
+   "processes": [],
+   "paths": [
+    "$TMPDIR/node-compile-cache"
+   ],
+   "large": false
+  },
+  {
+   "id": "chrome-shaders",
+   "name": "Chrome graphics cache",
+   "apps": [],
+   "category": "browsersChat",
+   "processes": [
+    "Google Chrome"
+   ],
+   "paths": [
+    "$CACHEDIR/com.google.Chrome.helper/com.apple.metal"
+   ],
+   "large": false
+  },
+  {
+   "id": "chrome-headless",
+   "name": "Automated browser leftovers",
+   "apps": [],
+   "category": "browsersChat",
+   "processes": [
+    "Google Chrome",
+    "chrome-headless-shell"
+   ],
+   "paths": [
+    "~/Library/Application Support/Google/Chrome-headless/scoped_dir*"
+   ],
+   "large": true
+  },
+  {
+   "id": "colima",
+   "name": "Colima downloads",
+   "apps": [],
+   "category": "devTools",
+   "processes": [
+    "colima",
+    "limactl"
+   ],
+   "paths": [
+    "~/Library/Caches/colima"
+   ],
+   "large": true
+  },
+  {
+   "id": "maven",
+   "name": "Maven downloads",
+   "apps": [],
+   "category": "androidJS",
+   "processes": [
+    "java"
+   ],
+   "paths": [
+    "~/.m2/repository"
+   ],
+   "large": true
   }
  ]
 }

@@ -20,22 +20,39 @@ public enum CacheGuard {
         ".gradle/caches/*", ".gradle/daemon/*/*.log", ".gradle/wrapper/dists/*",
         ".cache/prisma", ".cache/firebase", ".composer/cache", ".bun/install/cache", ".cargo/registry/cache",
         ".cache/uv", ".cache/huggingface/hub", ".android/cache", ".yarn/berry/cache",
+        ".m2/repository",
+        // Throwaway copies of headless (automated) browser runs.
+        "Library/Application Support/Google/Chrome-headless/scoped_dir*",
         ".expo/schema-cache", ".expo/native-modules-cache", ".wp-cli/cache/*"
     ]
 
+    /// The same, relative to macOS's per-user cache and temp folders.
+    static let cacheDirectoryPlaces = ["clang/ModuleCache", "com.google.Chrome.helper/com.apple.metal"]
+    static let temporaryPlaces = ["node-compile-cache"]
+
+    /// The part of `target` below `base`, or nil when it is not inside it.
+    private static func below(_ base: URL, _ target: [String]) -> [String]? {
+        let parts = (PathValidator.realPath(base) ?? base).pathComponents
+        guard target.count > parts.count, Array(target.prefix(parts.count)) == parts else { return nil }
+        return Array(target.dropFirst(parts.count))
+    }
+
+    private static func isAt(_ relative: [String], oneOf places: [String]) -> Bool {
+        places.contains { place in
+            let shape = place.split(separator: "/").map(String.init)
+            return relative.count >= shape.count && zip(shape, relative).allSatisfy { PathPattern.match($0.0, $0.1) }
+        }
+    }
+
     public static func permits(_ url: URL, env: TidyEnvironment) -> Bool {
         let target = (PathValidator.realPath(url) ?? url).pathComponents
-        let home = (PathValidator.realPath(env.home) ?? env.home).pathComponents
-        guard target.count > home.count, Array(target.prefix(home.count)) == home else { return false }
-        let relative = Array(target.dropFirst(home.count))
+        if let relative = below(env.userCacheDirectory, target) { return isAt(relative, oneOf: cacheDirectoryPlaces) }
+        if let relative = below(env.userTempDirectory, target) { return isAt(relative, oneOf: temporaryPlaces) }
+        guard let relative = below(env.home, target) else { return false }
         // Tidy's own record of what it removed is never removed.
         if relative.starts(with: ["Library", "Logs", "Tidy"]) { return false }
 
-        for place in places {
-            let shape = place.split(separator: "/").map(String.init)
-            if relative.count >= shape.count,
-               zip(shape, relative).allSatisfy({ PathPattern.match($0.0, $0.1) }) { return true }
-        }
+        if isAt(relative, oneOf: places) { return true }
         // Application Support holds real settings and data: only the known
         // cache folders inside an app's folder, never the folder itself.
         if relative.starts(with: ["Library", "Application Support"]), relative.count >= 4 {
